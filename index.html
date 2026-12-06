@@ -145,6 +145,14 @@ tr.mine td { background: var(--accent-soft); }
 .stats.compact .stat { padding: 8px 10px; }
 .stats.compact .stat b { font-size: 22px; }
 .stats.compact .stat span { font-size: 11px; }
+.wpodium { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 8px; }
+.wpod { border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.wpod span { font-family: var(--font-display); font-weight: 800; font-size: 26px; text-transform: uppercase; }
+.wpod b { font-size: 16px; line-height: 1.25; }
+.wpod em { font-style: normal; font-variant-numeric: tabular-nums; font-weight: 700; }
+.wpod.gold { background: linear-gradient(135deg, #f5d90a, #e8b400); color: #2b2600; }
+.wpod.silver { background: linear-gradient(135deg, #e4e6ee, #b9bdcc); color: #1b1a33; }
+.wpod.bronze { background: linear-gradient(135deg, #e7a46a, #b8733a); color: #2a1404; }
 </style>
 </head>
 <body>
@@ -158,6 +166,7 @@ tr.mine td { background: var(--accent-soft); }
       <button role="tab" id="tab-fields" aria-controls="panel-fields" aria-selected="false" data-view="fields">Matchups</button>
       <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" data-view="compare">Compare</button>
       <button role="tab" id="tab-seasons" aria-controls="panel-seasons" aria-selected="false" data-view="seasons">Seasons</button>
+      <button role="tab" id="tab-worlds" aria-controls="panel-worlds" aria-selected="false" data-view="worlds">Worlds</button>
       <button role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" data-view="teams">Teams</button>
       <button role="tab" id="tab-preview" aria-controls="panel-preview" aria-selected="false" data-view="preview">Past Results</button>
     </nav>
@@ -230,6 +239,14 @@ tr.mine td { background: var(--accent-soft); }
     <p class="hint">Who's in each of our divisions at each competition, ranked by this season's average. A field fills in when the performance order posts, usually about a week before.</p>
     <div class="switch" id="compSwitch" role="group" aria-label="Choose competition"></div>
     <div id="fieldsOut"></div>
+  </section>
+
+  <!-- WORLDS -->
+  <section class="panel" id="panel-worlds" role="tabpanel" aria-labelledby="tab-worlds" hidden>
+    <h2>Worlds Watch</h2>
+    <p class="hint">Just for fun: the top Level 6 Worlds divisions. Who won globes last April, and how those teams are scoring so far this season.</p>
+    <div class="switch" id="wdivSwitch" role="group" aria-label="Choose Worlds division"></div>
+    <div id="worldsOut"></div>
   </section>
 
   <!-- SEASONS -->
@@ -1617,8 +1634,80 @@ function renderFields() {
   }).join("");
 }
 
+/* ======================= WORLDS WATCH ======================= */
+const WDIVS = [
+  { code: "LAG", label: "Large All Girl", div: "L6 Senior Large" },
+  { code: "MAG", label: "Medium All Girl", div: "L6 Senior Medium" },
+  { code: "LC", label: "Large Coed", div: "L6 Senior Large Coed" },
+  { code: "MC", label: "Medium Coed", div: "L6 Senior Medium Coed" },
+  { code: "XSC", label: "XSmall Coed", div: "L6 Senior XSmall Coed" }
+];
+// 2026 Worlds finals: [place, team, finals score]
+const WORLDS26 = {
+  LAG: [[1, "Cheer Extreme Kernersville Senior Elite", 90.38], [2, "The Stingray Allstars Orange", 87.91], [3, "Central Jersey All Stars Bombshells", 87.44], [4, "Woodlands Elite - OR Generals", 86.62], [5, "Cheer Athletics - Plano Panthers", 84.38], [6, "World Cup Shooting Stars", 75.62]],
+  MAG: [[1, "Top Gun All Stars Lady Jags", 93.59], [2, "The Stingray Allstars Peach", 92.44], [3, "Spirit of Texas A-Team", 85.35], [4, "Prodigy All Stars Ladylight", 84.59], [5, "Maryland Twisters F5", 83.91], [6, "CheerVille HV Anarchy", 80.38], [7, "Cheer Extreme Kernersville Vixens", 79.18], [8, "ATA Atomic", 74.06], [9, "KC Cheer FEARLESS", 69.35], [10, "Full House All Stars Showgirls", 67.68]],
+  LC: [[1, "Top Gun All Stars TGLC", 97.71], [2, "The Stingray Allstars Steel", 93.24], [3, "Cheer Athletics - Plano Cheetahs", 87.03], [4, "ICE LegICY", 81.85]],
+  MC: [[1, "Top Gun All Stars Savannah Legends", 94.88], [2, "Spirit of Texas Royalty", 93.76], [3, "The California All Stars-Livermore Black Ops", 90.74], [4, "The Stingray Allstars Shadow", 87.38], [5, "GymTyme All-Stars Black", 81.94], [6, "Oregon Dream Teams Dream", 74.0], [7, "Cheer Eclipse Comets", 70.56]],
+  XSC: [[1, "Central Jersey All Stars Team Gunz", 91.91], [2, "Cheer Extreme - Raleigh SMOEX", 91.21], [3, "GymTyme Illinois Fever", 86.82], [4, "East Celebrity Elite - CT FAME", 86.21], [5, "Brandon All-Stars Fire", 85.53], [6, "CheerForce San Diego Venom", 80.38], [7, "ICE Lightning", 79.88], [8, "Woodlands Elite - OR Weapon X", 79.79], [9, "East Celebrity Elite - Hingham BLACK OPS", 78.29], [10, "The California All Stars-Mesa Exodus", 75.65], [11, "OC All Stars Black", 71.12]]
+};
+// 2026–27 season: [division code, team, date, competition, place, score, day-1-only?]
+const WORLDS27 = [
+  ["MAG", "Prodigy All Stars Ladylight", "2026-11-15", "NCA Lonestar Classic", 1, 93.3667],
+  ["XSC", "Knoxville Twisters Eclipse", "2026-11-22", "ASC Return to Atlantis Nashville Showdown", 1, 86.75],
+  ["MAG", "The Stingray Allstars - Columbus Voodoo", "2026-11-22", "Cheer Spirit The Bid Bash Nationals", 1, 88.07],
+  ["XSC", "GymTyme Illinois Fever", "2026-12-05", "WSF Grand Nationals", 1, 97.5833, true],
+  ["XSC", "Central Jersey All Stars Team Gunz", "2026-12-05", "WSF Grand Nationals", 2, 96.3, true],
+  ["XSC", "Top Gun All Stars Savannah Kings And Queens", "2026-12-05", "WSF Grand Nationals", 3, 95.1333, true],
+  ["XSC", "ATA Atomic", "2026-12-05", "WSF Grand Nationals", 4, 88.4333, true],
+  ["LAG", "Central Jersey All Stars Bombshells", "2026-12-05", "WSF Grand Nationals", 1, 94.6, true],
+  ["MAG", "Top Gun All Stars Lady Jags", "2026-12-05", "WSF Grand Nationals", 1, 94.8167, true],
+  ["MC", "GymTyme All-Stars Black", "2026-12-05", "WSF Grand Nationals", 1, 94.25, true],
+  ["MC", "Top Gun All Stars Savannah Legends", "2026-12-05", "WSF Grand Nationals", 2, 93.9333, true],
+  ["LAG", "Woodlands Elite - OR Generals", "2026-12-05", "Spirit Celebration Christmas Grand Nationals", 1, 92.3833, true],
+  ["LAG", "Cheer Athletics - Plano Panthers", "2026-12-05", "Spirit Celebration Christmas Grand Nationals", 2, 90.6333, true],
+  ["MAG", "Spirit of Texas A-Team", "2026-12-05", "Spirit Celebration Christmas Grand Nationals", 1, 93.8167, true],
+  ["MAG", "Prodigy All Stars Ladylight", "2026-12-05", "Spirit Celebration Christmas Grand Nationals", 2, 90.75, true],
+  ["MC", "Spirit of Texas Royalty", "2026-12-05", "Spirit Celebration Christmas Grand Nationals", 1, 93.1167, true],
+  ["MC", "Woodlands Elite - OR Weapon X", "2026-12-05", "Spirit Celebration Christmas Grand Nationals", 2, 90.4167, true]
+];
+let SEL_WDIV = "LAG";
+function worldsFinish(team) {
+  for (const d of WDIVS) { const r = (WORLDS26[d.code] || []).find(x => x[1] === team); if (r) return { place: r[0], label: d.label, same: false, code: d.code }; }
+  return null;
+}
+function renderWorlds() {
+  $("#wdivSwitch").innerHTML = WDIVS.map(d => `<button type="button" data-wdiv="${d.code}" aria-pressed="${d.code === SEL_WDIV}">${esc(d.label)}<small>${esc(d.div)}</small></button>`).join("");
+  const d = WDIVS.find(x => x.code === SEL_WDIV);
+  const fin = WORLDS26[d.code] || [];
+  const medal = ["gold", "silver", "bronze"];
+  const podium = fin.slice(0, 3).map((r, i) => `<div class="wpod ${medal[i]}"><span>${ordinal(r[0])}</span><b>${esc(r[1])}</b><em>${fmt(r[2])}</em></div>`).join("");
+  const rest = fin.slice(3).map(r => `<tr><td class="rank">${r[0]}</td><td>${esc(r[1])}</td><td class="num">${fmt(r[2])}</td></tr>`).join("");
+  const rows = WORLDS27.filter(r => r[0] === d.code);
+  const teams = [...new Set(rows.map(r => r[1]))].map(t => {
+    const rs = rows.filter(r => r[1] === t).sort((a, b) => a[2].localeCompare(b[2]));
+    const s = stats(rs.map(r => r[5])), last = rs[rs.length - 1], wf = worldsFinish(t);
+    return { t, s, last, wf };
+  }).sort((a, b) => b.s.avg - a.s.avg);
+  const day = s => { const [y, m, x] = s.split("-").map(Number); return new Date(y, m - 1, x).toLocaleString("en-US", { month: "short", day: "numeric" }); };
+  $("#worldsOut").innerHTML = `
+    <div class="card" style="margin-bottom:14px">
+      <h3>2026 Worlds · ${esc(d.label)}</h3>
+      <div class="wpodium">${podium}</div>
+      ${rest ? `<div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Place</th><th>Team</th><th class="num">Finals score</th></tr></thead><tbody>${rest}</tbody></table></div>` : ""}
+    </div>
+    <div class="card">
+      <h3>2026–27 season so far</h3>
+      ${teams.length ? `<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>#</th><th>Team</th><th class="num">Avg</th><th class="num">Best</th><th class="num">Comps</th><th>Latest</th><th>2026 Worlds</th></tr></thead><tbody>
+      ${teams.map((x, i) => `<tr class="${i === 0 ? "top1" : ""}"><td class="rank">${i + 1}</td><td><b>${esc(x.t)}</b></td><td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${fmt(x.s.best)}</td><td class="num">${x.s.n}</td>
+        <td>${ordinal(x.last[4])} at ${esc(x.last[3])} (${day(x.last[2])})${x.last[6] ? ' <span class="pill warn">Day 1</span>' : ""}</td>
+        <td>${x.wf ? (x.wf.place <= 3 ? ["🥇", "🥈", "🥉"][x.wf.place - 1] + " " : "") + ordinal(x.wf.place) + (x.wf.code !== d.code ? " in " + esc(x.wf.label) : "") : '<span class="empty">—</span>'}</td></tr>`).join("")}
+      </tbody></table></div>` : '<p class="empty" style="margin:6px 0 0">No scores in this division yet this season. Most Level 6 teams debut in December.</p>'}
+      <p class="hint" style="margin:10px 0 0">"Day 1" means the competition was still going and only first-day scores were posted.</p>
+    </div>`;
+}
+
 /* ======================= VIEW SWITCHING ======================= */
-const VIEWS = ["season", "preview", "teams", "compare", "fields", "seasons"];
+const VIEWS = ["season", "preview", "teams", "compare", "fields", "seasons", "worlds"];
 function setView(v) {
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "panel-" + v);
@@ -1658,6 +1747,7 @@ document.addEventListener("click", e => {
   const sz = e.target.closest("[data-season]"); if (sz) { SEL_SEASON = sz.dataset.season; renderSeasons(); return; }
   const st = e.target.closest("[data-stand]"); if (st) { SEL_STAND = st.dataset.stand; renderSeasons(); return; }
   const cp = e.target.closest("[data-comp]"); if (cp) { SEL_COMP = cp.dataset.comp; renderFields(); return; }
+  const wd = e.target.closest("[data-wdiv]"); if (wd) { SEL_WDIV = wd.dataset.wdiv; renderWorlds(); return; }
   const t = e.target.closest(".team-link"); if (t) { showTeam(t.dataset.team); return; }
   const c = e.target.closest(".chip-btn"); if (c) { $("#divSelect").value = c.dataset.ev; renderPreview(); setView("preview"); }
 });
@@ -1668,6 +1758,7 @@ renderTeams();
 setOur(saved || "phoenix");
 SEL_STAND = (saved || "phoenix"); renderSeasons();
 renderFields();
+renderWorlds();
 const startView = location.hash.slice(1);
 if (VIEWS.includes(startView) && startView !== "season") setView(startView);
 </script>
