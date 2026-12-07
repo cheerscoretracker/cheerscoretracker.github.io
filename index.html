@@ -64,6 +64,7 @@ h1 span { color: var(--accent); }
 .by { color: #fff; margin: 6px 0 0; font-size: 15px; font-weight: 600; letter-spacing: .3px; }
 footer.site { color: var(--muted); font-size: 13px; padding: 0 16px 32px; }
 nav { display: flex; gap: 4px; overflow-x: auto; }
+@media (min-width: 700px) { nav { flex-wrap: wrap; } }
 nav button { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: .5px; text-transform: uppercase;
   background: transparent; color: #c9c6e0; border: 0; padding: 10px 12px; cursor: pointer; border-bottom: 4px solid transparent; white-space: nowrap; }
 nav button[aria-selected="true"] { color: #fff; border-bottom-color: var(--accent); }
@@ -153,6 +154,16 @@ tr.mine td { background: var(--accent-soft); }
 .wpod.gold { background: linear-gradient(135deg, #f5d90a, #e8b400); color: #2b2600; }
 .wpod.silver { background: linear-gradient(135deg, #e4e6ee, #b9bdcc); color: #1b1a33; }
 .wpod.bronze { background: linear-gradient(135deg, #e7a46a, #b8733a); color: #2a1404; }
+.bid { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+.bid.FP { background: var(--gold); color: var(--gold-ink); }
+.bid.PP { background: var(--accent); color: #fff; }
+.bid.AL { color: var(--good); border-color: currentColor; }
+.bid.WC { color: var(--muted); border-color: currentColor; }
+.bid.tag { font-size: 11px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; letter-spacing: .3px; }
+.bidlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.bidlist li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.bidlist li:last-child { border-bottom: 0; padding-bottom: 0; }
+.bidlist li.mine { background: var(--accent-soft); border-radius: 6px; padding: 4px 6px; }
 </style>
 </head>
 <body>
@@ -169,6 +180,7 @@ tr.mine td { background: var(--accent-soft); }
       <button role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" data-view="teams">Teams</button>
       <button role="tab" id="tab-preview" aria-controls="panel-preview" aria-selected="false" data-view="preview">Past Results</button>
       <button role="tab" id="tab-worlds" aria-controls="panel-worlds" aria-selected="false" data-view="worlds">Worlds Teams</button>
+      <button role="tab" id="tab-bids" aria-controls="panel-bids" aria-selected="false" data-view="bids">Bids</button>
     </nav>
   </div>
 </header>
@@ -247,6 +259,27 @@ tr.mine td { background: var(--accent-soft); }
     <p class="hint">Just for fun: the top Level 6 Worlds divisions. Who won globes last April, and how those teams are scoring so far this season.</p>
     <div class="switch" id="wdivSwitch" role="group" aria-label="Choose Worlds division"></div>
     <div id="worldsOut"></div>
+  </section>
+
+  <!-- BIDS -->
+  <section class="panel" id="panel-bids" role="tabpanel" aria-labelledby="tab-bids" hidden>
+    <h2>Summit Bids</h2>
+    <p class="hint" id="bidsHint"></p>
+    <div class="switch" id="bidEvSwitch" role="group" aria-label="Choose championship"></div>
+    <div class="stats compact" id="bidStats" style="margin:12px 0"></div>
+    <h3>In our divisions</h3>
+    <div id="bidOurs"></div>
+    <h3 style="margin-top:18px">Every bid</h3>
+    <div class="controls">
+      <label for="bidType">Bid type
+        <select id="bidType"><option value="">All bid types</option><option value="FP">Full Paid</option><option value="PP">Partial Paid</option><option value="AL">At-Large</option><option value="WC">Wild Card</option></select>
+      </label>
+      <label for="bidSearch">Search
+        <input type="search" id="bidSearch" placeholder="Gym, team or division" autocomplete="off">
+      </label>
+    </div>
+    <div class="tablewrap"><table id="bidTable"></table></div>
+    <div class="legend" style="margin-top:10px"><span><span class="bid FP">Full Paid</span> entry fees covered</span><span><span class="bid PP">Partial Paid</span> about half covered</span><span><span class="bid AL">At-Large</span> starts in semifinals, team pays</span><span><span class="bid WC">Wild Card</span> starts in the wild card round, team pays</span><span>Elsewhere on the site, a team with a bid shows <span class="bid tag FP">P</span> <span class="bid tag PP">PP</span> <span class="bid tag AL">AL</span> or <span class="bid tag WC">WC</span> next to its name.</span></div>
   </section>
 
   <!-- SEASONS -->
@@ -1586,7 +1619,7 @@ function renderSeason() {
   const roster = ROSTER27.filter(x => x.div === o.div);
   $("#roster27").innerHTML = `<h3>2026–27 ${esc(o.div)}: what we know so far</h3>
     <ul style="margin:6px 0 0;padding-left:18px">${roster.map(x => `<li style="margin-bottom:6px">${x.status === "in" ? '<span class="pill good">In division</span>' : '<span class="pill warn">Moved</span>'}
-      <button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>: ${esc(x.note)}</li>`).join("")}</ul>
+      <button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>${bidTag(x.team)}: ${esc(x.note)}</li>`).join("")}</ul>
     <p class="hint" style="margin:6px 0 0">Most teams haven't competed yet this season. This list grows as results and performance orders post.</p>`;
   const mon = s => d(s).toLocaleString("en-US", { month: "short" });
   const past = ownResults(o.team).filter(r => r.season === S26).sort((a, b) => a.date.localeCompare(b.date));
@@ -1675,7 +1708,7 @@ function renderPreview() {
     }
     return `<tr class="${x.pred === 1 ? "top1" : ""} ${isOurs(x.team) ? "mine" : ""}">
       <td class="rank">${x.pred ?? "–"}</td>
-      <td><button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button></td>
+      <td><button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>${bidTag(x.team)}</td>
       <td class="num"><b>${fmt(x.s.avg)}</b></td>
       <td class="col-bar"><div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div></td>
       <td class="num">${x.s.best != null ? `<span class="${x.s.best === fieldBest ? "best" : ""}">${fmt(x.s.best)}</span>` : "—"}</td>
@@ -1694,7 +1727,7 @@ function teamCard(team) {
   const entered = EVENTS.filter(ev => ev.entries.some(e => e.team === team));
   const divs = [...new Set(rs.map(r => r.div).filter(Boolean))];
   return `<div class="card" style="margin-bottom:14px">
-    <h3>${esc(team)}${isOurs(team) ? ' <span class="pill accent">Ours</span>' : ""}</h3>
+    <h3>${esc(team)}${isOurs(team) ? ' <span class="pill accent">Ours</span>' : ""}${bidTag(team)}</h3>
     ${divs.length ? `<p class="hint" style="margin:0">${esc(divs.join(" · "))}</p>` : ""}
     <div class="stats">
       <div class="stat"><span>Average</span><b>${fmt(s.avg)}</b></div>
@@ -1717,7 +1750,7 @@ function renderTeams() {
   $("#teamList").innerHTML = shown.length ? shown.map(n => {
     const s = stats(seasonScores(n, se));
     const dv = [...new Set(results(n).filter(r => inSeason(r, se)).map(r => r.div).filter(Boolean))].slice(-1)[0] || "";
-    return `<div class="card"><div><button class="team-link" data-team="${esc(n)}">${esc(n)}</button><small>${s.n} score${s.n === 1 ? "" : "s"}${dv ? " · " + esc(dv) : ""}</small></div><b style="font-variant-numeric:tabular-nums">${fmt(s.avg)}</b></div>`;
+    return `<div class="card"><div><button class="team-link" data-team="${esc(n)}">${esc(n)}</button>${bidTag(n)}<small>${s.n} score${s.n === 1 ? "" : "s"}${dv ? " · " + esc(dv) : ""}</small></div><b style="font-variant-numeric:tabular-nums">${fmt(s.avg)}</b></div>`;
   }).join("") : `<p class="empty">No team matches “${esc(q)}”.</p>`;
 }
 function showTeam(team) {
@@ -1848,7 +1881,7 @@ function renderFields() {
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3 style="margin:0">${label} <span class="hint" style="margin:0">${esc(o.div)}</span></h3>
       <span class="pill accent">${mine >= 0 && rows[mine].s.avg != null ? "Ranked " + ordinal(mine + 1) + " of " + rows.length : rows.length + " teams"}</span></div>
       <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>#</th><th>Team</th><th class="num">2026–27 avg</th><th class="num">Best</th><th class="num">Comps</th><th class="num">Last season avg</th></tr></thead><tbody>
-      ${rows.map((x, i) => `<tr class="${x.t === o.team ? "mine" : ""}"><td class="rank">${x.s.avg != null ? i + 1 : "–"}</td><td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button></td><td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${fmt(x.s.best)}</td><td class="num">${x.s.n || "—"}</td><td class="num">${fmt(x.l.avg)}</td></tr>`).join("")}
+      ${rows.map((x, i) => `<tr class="${x.t === o.team ? "mine" : ""}"><td class="rank">${x.s.avg != null ? i + 1 : "–"}</td><td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button>${bidTag(x.t)}</td><td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${fmt(x.s.best)}</td><td class="num">${x.s.n || "—"}</td><td class="num">${fmt(x.l.avg)}</td></tr>`).join("")}
       </tbody></table></div></div>`;
   }).join("");
 }
@@ -1925,8 +1958,355 @@ function renderWorlds() {
     </div>`;
 }
 
+/* ======================= SUMMIT BIDS ======================= */
+// Varsity's awarded-bid lists: [event (S = The Summit, Y = The Youth Summit), program, team, division as posted, bid type (FP Full Paid, PP Partial Paid, AL At-Large, WC Wild Card)]
+const BIDS27 = [
+  ["S", "Adrenaline Allstar Cheerleading", "Lightning Queens", "L1 - U16", "AL"],
+  ["S", "Adrenaline Cheer Elite", "Havoc", "IASF open", "AL"],
+  ["S", "Adrenaline Cheer Elite", "Voltage", "U18 Coed", "AL"],
+  ["S", "Air Athletics Cheer & Dance", "OBSID1AN", "L1 - U16", "AL"],
+  ["S", "Airscorps Allstars", "Lady Gunz", "L3 - U18", "AL"],
+  ["S", "Alpha Cheer", "Apex", "L2 - U16", "AL"],
+  ["S", "Apex Cheer & Dance", "Rebel", "L2 - U16", "AL"],
+  ["S", "ASV Köln e.V.", "Junior Rebels", "L4 - U18", "AL"],
+  ["S", "Aylesbury Cheerleading Academy", "Apollo", "L2 - U16", "AL"],
+  ["S", "Aylesbury Cheerleading Academy", "Painted Ladies", "L3 - U16", "AL"],
+  ["S", "AZ Elite", "Phoenician", "L2 - U16", "AL"],
+  ["S", "Barcelona Bears", "Bears Scratch", "L4 - IASF Open Coed", "AL"],
+  ["S", "Bay Twisters", "Tsunami", "L2 - U16", "AL"],
+  ["S", "Beach Cheer Athletics", "JetStream", "L5 - U16", "AL"],
+  ["S", "Beach Cheer Athletics", "Shade", "L4 - U16", "FP"],
+  ["S", "Berlin Jags Unity e.V.", "Black Jags", "L3 - U18", "AL"],
+  ["S", "Black Diamonds", "Ruby", "L1 - U16", "AL"],
+  ["S", "Black Ice Academy", "Thunder", "L1 - U16", "AL"],
+  ["S", "Brave Allstars", "Private Eyes", "L3 - U16", "AL"],
+  ["S", "Calgary Stars", "Chaos", "L3 - U16", "AL"],
+  ["S", "Calgary Stars", "Odyssey", "L2 - U16", "AL"],
+  ["S", "Casablanca Cheer", "Orion", "L2 - U16", "AL"],
+  ["S", "Champion Cheer", "Burn", "L3 Junior - Flex", "WC"],
+  ["S", "Champion Cheer", "Firestorm", "L4 Junior - Flex", "WC"],
+  ["S", "Champion Cheer", "Fury", "L4 Senior Small", "WC"],
+  ["S", "Champion Cheer", "Lady Light", "L5 Senior Small", "WC"],
+  ["S", "Champion Cheer", "Lightning", "L4.2 Senior Small", "WC"],
+  ["S", "Champion Cheer", "Radiance", "L2 Junior - Flex", "WC"],
+  ["S", "Cheer Athletics Rockwall", "Deja Vu", "L4 Senior Small", "WC"],
+  ["S", "Cheer Athletics Rockwall", "Karma", "L3 Junior Small", "WC"],
+  ["S", "Cheer Evolution", "El3tra", "L3 - IASF Open", "AL"],
+  ["S", "Cheer Extreme - Chicago", "Bellas", "L3 Junior - Flex", "WC"],
+  ["S", "Cheer Extreme - Chicago", "BLUSH", "L2 Junior - Flex", "WC"],
+  ["S", "Cheer Extreme - Chicago", "LOVE", "L4 Senior Coed", "WC"],
+  ["S", "Cheer Extreme Kernersville", "Junior 4 Bombs", "L4 Junior - Flex", "WC"],
+  ["S", "Cheer Extreme Kernersville", "Spotlight", "L4.2 Senior Coed Medium", "WC"],
+  ["S", "Cheer Pride Allstars", "Steel", "L2 - U16", "AL"],
+  ["S", "Cheer Sport Sharks -Vancouver", "Tealfil Sharks", "L1 - U16", "AL"],
+  ["S", "Cheer Strong Inc", "Glory", "L5 - U16", "AL"],
+  ["S", "Cheer Unit", "Navy", "L3 - IASF Open", "AL"],
+  ["S", "Cheer Unit", "Troopers", "L4 - IASF Open Coed", "AL"],
+  ["S", "CheerForce Knights Maryport", "Miss Empire", "L1 - U18", "AL"],
+  ["S", "CheerForce WolfPack AllStars", "Prodigy", "L4 - U16", "AL"],
+  ["S", "Cheerxport Alcobendas", "Galaxy", "L4- IASF Open Coed", "AL"],
+  ["S", "Chiltern Cheetahs", "Hurricane", "L2 - U16", "AL"],
+  ["S", "Chiltern Cheetahs", "Momentum", "L3 - U16", "AL"],
+  ["S", "CLUB TWIST", "TWIST LADIES", "L2 - U16", "AL"],
+  ["S", "Coventry Dynamite", "Black Ops", "L2 - U16", "AL"],
+  ["S", "Crush Cheer", "Passion", "L1 - U16", "AL"],
+  ["S", "Crystals Elite", "Dynasty", "L1 - U16", "AL"],
+  ["S", "Delegación ARCE", "Showtime", "L3 - IASF Open", "AL"],
+  ["S", "Delegación ARCE", "", "L1 - U16", "AL"],
+  ["S", "Destiny Cheer", "Dynamite", "L2 - U16", "AL"],
+  ["S", "Dynasty Reign Allstars", "Opal", "L1 - U16", "AL"],
+  ["S", "EAST COAST ALLSTARS", "EAGLES", "L4 - U16", "AL"],
+  ["S", "EAST COAST ALLSTARS", "HARRIERS", "L3 - IASF Open NT", "AL"],
+  ["S", "EAST COAST ALLSTARS", "SWIFTS", "L2 - IASF Open NT", "AL"],
+  ["S", "East Elite", "Colonels", "L2 - U18", "AL"],
+  ["S", "Eclipse Allstars", "Discovery", "L2 - U16", "AL"],
+  ["S", "Eintracht Frankfurt", "Eintracht Frankfurt Fierce Eagles Sassy", "L4 - U16", "AL"],
+  ["S", "Eintracht Frankfurt", "Eintracht Frankfurt Fierce Eagles Savage", "L4 - U16", "AL"],
+  ["S", "Eintracht Frankfurt", "Eintracht Frankfurt Starlight Eagles", "L1 - U18", "AL"],
+  ["S", "Elite Evolution Cheer & Dance", "Wildfire", "L1 - U18", "AL"],
+  ["S", "ETG Recklinghausen 12/32 e.V.", "Rising Starlights", "L1 - U16", "AL"],
+  ["S", "ETG Recklinghausen 12/32 e.V.", "Royal Starlights", "L2 - U18", "AL"],
+  ["S", "Express Cheer NTX", "Supernova", "L3 Junior Small", "WC"],
+  ["S", "First Class Athletics", "Turbo", "L3 - U16", "AL"],
+  ["S", "First State Allstars", "V1be", "L1 - U16", "AL"],
+  ["S", "Formula Cheer", "Nightmares", "L4 Junior - Flex", "WC"],
+  ["S", "Gold Cats Cheer", "GC Senior Ladies", "L4 - IASF Open", "AL"],
+  ["S", "Gold Star Cheer & Dance", "Gold Star Cheer & Dance Supernovas", "L2 - U16", "AL"],
+  ["S", "Golden All Stars", "Shadow Cats", "L2 - U16", "AL"],
+  ["S", "Gymfinity Sports Academy", "B4DDIES", "L4 - IASF Open", "AL"],
+  ["S", "Gymfinity Sports Academy", "Icons", "L3 - U16", "FP"],
+  ["S", "Gymniks", "Coed Teal", "L2 - U16", "AL"],
+  ["S", "HSV e.V.", "HSV Aces", "L2 - U16", "AL"],
+  ["S", "HSV e.V.", "HSV Blush", "L1 - U16", "AL"],
+  ["S", "HSV e.V.", "HSV Heatwave", "L3 - IASF Open", "AL"],
+  ["S", "HSV e.V.", "HSV Smoke", "L3 - IASF Open Coed", "AL"],
+  ["S", "Ice Athletics", "Arctic Angels", "L4 - U16", "AL"],
+  ["S", "Ice Fusion", "Code Black", "L1 - U18", "PP"],
+  ["S", "Ice Fusion", "Electric", "L1 - U16", "PP"],
+  ["S", "Indiana Elite", "Starlets", "L2 Junior Small", "WC"],
+  ["S", "INSPIRE ATHLETICS", "OBSESSION", "L3 - U16", "AL"],
+  ["S", "Inspire Athletics", "Obsession", "L1 Junior Small", "WC"],
+  ["S", "Inspire Athletics", "Passion", "L5 Senior Coed Small", "WC"],
+  ["S", "Jessie Leigh Dance & Cheer Academy", "Carn4ge", "L4 - IASF Open Coed", "AL"],
+  ["S", "Jessie Leigh Dance & Cheer Academy", "Lionesses", "L2 - U16", "AL"],
+  ["S", "Jessie Leigh Dance & Cheer Academy", "Pr3dators", "L3 - U18", "AL"],
+  ["S", "JPAC Radiance", "Citrus", "L3 Junior Small", "WC"],
+  ["S", "JPAC Radiance", "Crush", "L5 Junior Small", "WC"],
+  ["S", "JPAC Radiance", "Lemon", "L1 Junior Small", "WC"],
+  ["S", "JPAC Radiance", "Sunkist", "L4 Junior Small", "WC"],
+  ["S", "Kelowna Cheer Athletics", "Bandit", "L1 - U16", "AL"],
+  ["S", "Lazer Cheer Academy", "Ice Queens", "L3 - U18", "AL"],
+  ["S", "Lazer Cheer Academy", "Pink Princesses", "L4 - IASF Open", "AL"],
+  ["S", "Maryland Twisters MoCo", "Aftershock", "L4.2 Senior Coed Small", "WC"],
+  ["S", "Maryland Twisters MoCo", "Hail", "L4 Junior - Flex", "WC"],
+  ["S", "MEGA CHEER", "PINK FURY", "L2 - U18", "AL"],
+  ["S", "MEGA CHEER", "SHADE", "L2 - Open NT", "AL"],
+  ["S", "Memphis Pride Cheer", "BlackSmack", "L4 Senior Small", "WC"],
+  ["S", "Memphis Pride Cheer", "Bombshells", "L3 Senior Medium", "WC"],
+  ["S", "Memphis Pride Cheer", "Code Red", "L2 Junior Small", "WC"],
+  ["S", "Memphis Pride Cheer", "Inferno", "L5 Senior Coed Large", "WC"],
+  ["S", "Memphis Pride Cheer", "Junior Dynasty", "L1 Junior Small", "WC"],
+  ["S", "MTV Braunschweig", "Wildcats Fierce", "L4 - U18", "AL"],
+  ["S", "MTV Braunschweig", "Wildcats Glow", "L1 - U18", "AL"],
+  ["S", "MTV Braunschweig", "Wildcats Jaws", "L2 - U16", "FP"],
+  ["S", "MTV Braunschweig", "Wildcats Rage", "L4 - IASF Open", "AL"],
+  ["S", "MTV Braunschweig", "Wildcats Storm", "L3 - IASF Open Coed", "AL"],
+  ["S", "Neon Spirit Athletics", "Lemon Spirit", "L3 - IASF Open", "AL"],
+  ["S", "North East Cheer", "Flawless", "L1 - U16", "AL"],
+  ["S", "North East Cheer", "Power", "L3 - U16", "AL"],
+  ["S", "One Academy Tokorozawa", "BLACK CATS", "L1 - U16", "AL"],
+  ["S", "ONE ELITE", "DRIP", "L4 - IASF Open Coed", "AL"],
+  ["S", "ONE ELITE", "TOXIC", "L2 - U18", "AL"],
+  ["S", "Outlaws Allstars", "Vengeance", "L2 - U16", "AL"],
+  ["S", "Outlaws Allstars (VIC)", "Renegades", "L1 - U16", "AL"],
+  ["S", "Outlaws Allstars (VIC)", "Rogues", "L3 - U18", "AL"],
+  ["S", "Paris Cheerleaders", "Dukes", "L4 - IASF Open Coed", "AL"],
+  ["S", "Paris Cheerleaders", "Majesty", "L3 - U18", "FP"],
+  ["S", "Paris Cheerleaders", "Princesses", "L2 - U16", "AL"],
+  ["S", "PCT", "Venom", "L3 - U16", "AL"],
+  ["S", "PCT", "Instinct", "L2 - U16", "AL"],
+  ["S", "PCT", "Lethal", "L1 - U16", "AL"],
+  ["S", "Pegasus Athletics", "Leopards", "L3 - U16", "AL"],
+  ["S", "Prairie Fire Cheerleading", "Code Red", "L4 - U18 Coed", "AL"],
+  ["S", "Prodigy All Stars", "Blue42", "L4.2 Senior Coed Medium", "WC"],
+  ["S", "Prodigy All Stars", "Moonlight", "L6 Junior Large", "WC"],
+  ["S", "Prodigy All Stars", "Navy", "L2 Junior Medium", "WC"],
+  ["S", "Prodigy All Stars", "Spotlight", "L5 Senior Large", "WC"],
+  ["S", "Prodigy All Stars", "Starlight", "L3 Junior - Flex", "WC"],
+  ["S", "Sharks Cheer Squad", "Atlantic Sharks", "L2 - U16", "AL"],
+  ["S", "Sharks Cheer Squad", "Reef Sharks", "L4 - U18 Coed", "AL"],
+  ["S", "Siegburger Turnverein", "Saints Classy 3", "L3 - U16", "AL"],
+  ["S", "SOUTHERN CROSS CHEER", "AURORA", "L2 - U16", "AL"],
+  ["S", "Spirit Xtreme", "Glory", "L4 Junior Small", "WC"],
+  ["S", "Spirit Xtreme", "Lady X", "L5 Senior Small", "WC"],
+  ["S", "Spirit Xtreme", "Passion", "L4.2 Senior Medium", "WC"],
+  ["S", "Stars Royalty", "", "L2 - U16", "AL"],
+  ["S", "Storm Athletics", "Hail", "L1 - U16", "AL"],
+  ["S", "Swansea Falcons", "Lady Rays", "L1 - U16", "AL"],
+  ["S", "Tachikawa Cheerleading Team", "O☆Kiss", "L1 - U16", "AL"],
+  ["S", "The Stingrays Allstars", "Fury", "L4 Junior - Flex", "WC"],
+  ["S", "The Stingrays Allstars", "Heat", "L4 Senior Medium", "WC"],
+  ["S", "The Stingrays Allstars", "Ignite", "L2 Senior Small", "WC"],
+  ["S", "The Stingrays Allstars", "Shockwave", "L3 Junior - Flex", "WC"],
+  ["S", "Top Gun All Stars UK", "Mint", "L1 - U16", "FP"],
+  ["S", "Top Gun All Stars UK", "Shadow", "L2 - U18", "FP"],
+  ["S", "Tribe Cheer", "Mystic", "L3 - U18 Coed", "AL"],
+  ["S", "Tribe Cheer", "Renegades", "L4 -U18 Coed", "AL"],
+  ["S", "Tribe Cheer", "Smoke", "L5 Junior Small", "AL"],
+  ["S", "TSG Bergedorf von 1860 e.V.", "HSC Shiningstars", "L3 - U18", "FP"],
+  ["S", "Tsukuba All Star Cheer", "ULTIMATE", "L3 - U16", "AL"],
+  ["S", "TSV Holm - Holm Panthers Cheerleader", "HPC Black Panthers", "L4- IASF Open Coed", "AL"],
+  ["S", "Turngemeinde Munster 1862 e.V.", "MVA Untamed", "L4 - IASF Open", "AL"],
+  ["S", "Twist & Shout Tulsa", "Euphoria", "L4 Senior Small", "AL"],
+  ["S", "Twist & Shout Tulsa", "Platinum", "L3 Senior Coed Medium", "AL"],
+  ["S", "Twist & Shout Edmond", "Glory", "L4 Junior - Flex", "AL"],
+  ["S", "Twist & Shout Edmond", "Heart", "L5 Senior Large", "AL"],
+  ["S", "Twist & Shout Edmond", "Trust", "L2 Junior Small", "AL"],
+  ["S", "Twist & Shout Edmond", "Wisdom", "L3 Junior - Flex", "AL"],
+  ["S", "Twist & Shout Norman", "Bliss", "L4 Junior - Flex", "AL"],
+  ["S", "Twist & Shout Norman", "Crush", "L3 Junior - Flex", "AL"],
+  ["S", "Twist & Shout Norman", "Promise", "L2 Junior Small", "AL"],
+  ["S", "Twisted Cheer and Dance", "Reign", "L3 - IASF Open NT", "AL"],
+  ["S", "Twisters Elite", "Storm", "L2 - U18", "AL"],
+  ["S", "Uczniowski Klub Sportowy", "Three Stars Team", "L4 - U16 Coed", "AL"],
+  ["S", "Unity Allstars", "Pearl", "L4 - U18 Coed", "AL"],
+  ["S", "Unity Allstars", "Peppermint", "L2 - U16", "AL"],
+  ["S", "VfB Fallersleben e.V. - Sharks Cheerleader", "Sharks Elite", "L3 - IASF Open", "AL"],
+  ["S", "VfL 1848 Bad Kreuznach e.V.", "BKC Wild Cheetahs", "L3 - IASF Open", "AL"],
+  ["S", "WCA", "Queen X", "L2 - U16", "AL"],
+  ["S", "WCA", "Weapon X", "L1 - U16", "AL"],
+  ["S", "WEST COAST FURY CHEERLEADING", "CHAOS", "L2 - U16", "AL"],
+  ["S", "WEST COAST FURY CHEERLEADING", "VENOM", "L3 - U16", "AL"],
+  ["S", "Wildcats Cheerleader Leverkusen", "Little Wildcats", "L2 - U16", "AL"],
+  ["S", "Wildcats Cheerleader Leverkusen", "Sassy Cats", "L1 - U16", "AL"],
+  ["S", "Wildcats Cheerleader Leverkusen", "Savage Cats", "L3 - U16", "FP"],
+  ["S", "Wildcats Cheerleader Leverkusen", "Wildcats Xclusive", "L4 - IASF Open", "FP"],
+  ["S", "Xplosion Cheerleaders", "Intensity", "L4 - IASF Open Coed", "AL"],
+  ["S", "Xplosion Cheerleaders", "Silverstars", "L1 - U18", "AL"],
+  ["Y", "901 Prime", "Beale St Baddies", "L3 Youth Small", "WC"],
+  ["Y", "901 Prime", "Memphis Royalty", "L2 Youth - Flex", "WC"],
+  ["Y", "901 Prime", "Poplar Girls", "L1 Youth Small", "WC"],
+  ["Y", "Angels Dance Academy", "Arrow", "L1 Youth Small", "AL"],
+  ["Y", "Arrows Elite", "Missles", "L1 Youth Small", "AL"],
+  ["Y", "Aussie Cheer & Dance", "Majesty's", "L1 Youth Small", "AL"],
+  ["Y", "Aylesbury Cheerleading Academy", "ACA Graylings", "L1 Youth Small", "AL"],
+  ["Y", "Beach Cheer Athletics", "Seismic", "L4 Youth Small", "FP"],
+  ["Y", "Berlin Jags Unity e.V.", "Jags Divas", "L2 Youth Small", "AL"],
+  ["Y", "Black Diamonds", "Opal", "L1 Youth Small", "AL"],
+  ["Y", "Capital Allstars", "Sapphire", "L1 Youth Small", "AL"],
+  ["Y", "Casablanca Cheer", "Rays", "L1 Youth Small", "AL"],
+  ["Y", "504 Athletics", "4phantom", "L4 Youth Small", "WC"],
+  ["Y", "Celebrity Cheer", "CHEETAH GIRLS", "L1 Youth Small", "WC"],
+  ["Y", "Celebrity Cheer", "DREAMGIRLS", "L1 Youth - Flex", "WC"],
+  ["Y", "Champion Cheer", "Flames", "L3 Youth - Flex", "WC"],
+  ["Y", "Champion Cheer", "Inferno", "L1 Youth - Flex", "WC"],
+  ["Y", "Champion Cheer", "Wildfire", "L2 Youth - Flex", "WC"],
+  ["Y", "Cheer Explosion", "Ignite", "L1 Youth - Flex", "AL"],
+  ["Y", "Cheer and Dance Xtreme", "Savage", "L1 Youth - Flex", "WC"],
+  ["Y", "Cheer Extreme Kernersville", "Hotshots", "L2 Youth - Flex", "WC"],
+  ["Y", "Cheer Force Knights Maryport", "Lady Legacy", "L2 Youth Small", "AL"],
+  ["Y", "Cheer Sport Sharks - Vancouver", "Smalltail Sharks", "L1 Youth Small", "AL"],
+  ["Y", "Cheer Starz Academy", "Tanzanite", "L2 Youth Small", "AL"],
+  ["Y", "Cheer Strike All Stars", "Outlaws", "L2 Youth Small", "WC"],
+  ["Y", "Cheer Strong Inc", "Fierce", "L3 Youth Small", "AL"],
+  ["Y", "Chiltern Cheetahs", "Haste", "L1 Youth Medium", "AL"],
+  ["Y", "Coventry Dynamite", "Fusion", "L2 Youth Medium", "AL"],
+  ["Y", "Coventry Dynamite", "Marshalls", "L3 Youth Small", "AL"],
+  ["Y", "Crush Cheer", "Heartbreakers", "L1 Youth Small", "AL"],
+  ["Y", "Cheer Extreme - Chicago", "Fancy", "L4 Youth Small", "WC"],
+  ["Y", "Derwent Valley Allstars", "Claw", "L1 Youth Small", "AL"],
+  ["Y", "Destiny Elite", "DREAMs", "L2 Youth Small", "AL"],
+  ["Y", "Dallas Strike", "Snake Eyes", "L2 Youth - Flex - D2", "WC"],
+  ["Y", "Divine Athletics Cheer", "Empire", "L1 Youth Small", "WC"],
+  ["Y", "Divine Athletics Cheer", "Legacy", "L3 Youth - Flex", "WC"],
+  ["Y", "Dolphins Cheer Community Salzgitter-Lichtenberg e.V.", "Dolphins Princesses", "L1 Youth Small", "AL"],
+  ["Y", "Divine Athletics Cheer", "Majesty", "L2 Youth - Flex", "WC"],
+  ["Y", "East Midlands Cheerleading Academy", "Vision", "L2 Youth Small", "AL"],
+  ["Y", "Eclipse Allstars", "Delta", "L1 Youth Small", "AL"],
+  ["Y", "Eclipse Allstars", "UFO's", "L2 Youth Small", "AL"],
+  ["Y", "Euphoria Allstars", "Peach", "L2 Youth Small", "AL"],
+  ["Y", "First Class Athletics", "Maverick", "L2 Youth Small", "AL"],
+  ["Y", "East Coast Evolution", "Icons", "L3 Youth - Flex", "WC"],
+  ["Y", "Formula Cheer", "Dream Queens", "L2 Youth - Flex", "WC"],
+  ["Y", "Gems All Star", "Ruby", "L1 Youth Medium", "AL"],
+  ["Y", "Geneva Phoenix Cheerleading", "Sparks", "L2 Youth Small", "AL"],
+  ["Y", "Formula Cheer", "Nova", "L3 Youth - Flex", "WC"],
+  ["Y", "Hession Cheer Academy", "Pink Flare", "L1 Youth - Flex", "WC"],
+  ["Y", "House of Legends", "Bet On It!", "L3 Youth Small", "WC"],
+  ["Y", "House of Legends", "WildCARDS!", "L2 Youth Small", "WC"],
+  ["Y", "Ice Fusion Cheerleading", "Demolition", "L1 Youth Small", "AL"],
+  ["Y", "Indiana Elite", "Fierce", "L2 Youth - Flex", "WC"],
+  ["Y", "Indiana Elite", "Wicked", "L1 Youth Small", "WC"],
+  ["Y", "Jessie Leigh Dance & Cheer Academy", "Panthers", "L1 Youth Medium", "AL"],
+  ["Y", "ICE", "Flash Flood", "L1 Youth Small", "WC"],
+  ["Y", "JPAC Radiance", "Glow", "L2 Youth Small", "WC"],
+  ["Y", "Kelowna Cheer Athletics", "Generals", "L2 Youth Small", "AL"],
+  ["Y", "Kelowna Cheer Athletics", "Majors", "L1 Youth Medium", "AL"],
+  ["Y", "Lightning All Stars", "Nova", "L1 Youth - Flex", "FP"],
+  ["Y", "Lions Cheer Company", "Courage", "L2 Youth Small", "WC"],
+  ["Y", "Lions Cheer Company", "Royal Cats", "L1 Youth - Flex", "WC"],
+  ["Y", "JPAC Radiance", "Halo", "L3 Youth - Flex", "WC"],
+  ["Y", "MEGA CHEER", "CHERUBS", "L1 Youth Small", "AL"],
+  ["Y", "Memphis Pride Cheer", "Blaze", "L2 Youth Medium", "WC"],
+  ["Y", "Memphis Pride Cheer", "Thunder", "L1 Youth Small", "WC"],
+  ["Y", "MTV Braunschweig", "Wildcats Blaze", "L2 Youth Small", "AL"],
+  ["Y", "MTV Braunschweig", "Wildcats Pride", "L1 Youth Small", "AL"],
+  ["Y", "Oblivion Allstars", "Stealth", "L2 Youth Small", "AL"],
+  ["Y", "One Academy Tokorozawa", "BLACK CATS", "L1 Youth Small", "AL"],
+  ["Y", "ONE ELITE", "JUICY", "L1 Youth Small", "AL"],
+  ["Y", "PCT", "Bliss", "L2 Youth Medium", "FP"],
+  ["Y", "PCT", "Inferno", "L3 Youth Small", "AL"],
+  ["Y", "PCT", "Mystic", "L1 Youth Medium", "AL"],
+  ["Y", "Pegasus Athletics", "Wolves", "L2 Youth Medium", "AL"],
+  ["Y", "Louisiana Powerhouse", "Dauphine", "L1 Youth Small", "WC"],
+  ["Y", "MB Elite Cheer", "Onyx", "L1 Youth - Flex - D2", "WC"],
+  ["Y", "Prodigy All Stars", "Cadet", "L1 Youth", "WC"],
+  ["Y", "Prodigy All Stars", "Dusk", "L2 Youth - Flex", "WC"],
+  ["Y", "Prodigy All Stars", "Frostbite", "L5 Youth", "WC"],
+  ["Y", "SA Academy", "Turquoise", "L1 Youth Small", "AL"],
+  ["Y", "Saints Cheerleader Siegburg- Siegburger Turnverein", "Petite Saints", "L2 Youth Small", "AL"],
+  ["Y", "Saints Elite", "Crimson", "L1 Youth Small", "AL"],
+  ["Y", "Sharks Cheer Squad", "Arctic Sharks", "L2 Youth Small", "AL"],
+  ["Y", "Sharks Cheer Squad", "Ruby Sharks", "L1 Youth Small", "AL"],
+  ["Y", "Soco Intensity", "Infinity", "L3 Youth - Flex", "AL"],
+  ["Y", "Soco Intensity", "Shine", "L2 Youth - Flex", "AL"],
+  ["Y", "South Coast Elite", "YOUTH OPS", "L1 Youth Small", "AL"],
+  ["Y", "South Tyneside JETS Cheerleading", "LUNAR", "L1 Youth Small", "AL"],
+  ["Y", "Rebelz Cheer", "Rise", "L1 Youth - Flex - D2", "WC"],
+  ["Y", "Stars Royalty", "", "L1 Youth Small", "AL"],
+  ["Y", "Storm Athletics", "Monsoon", "L2 Youth Medium", "AL"],
+  ["Y", "Surrey Starlets", "Razzmic", "L1 Youth Small", "AL"],
+  ["Y", "Rio Grande Valley Cheer", "Lady Lightning", "L2 Youth - Flex - D2 - Small", "WC"],
+  ["Y", "Texas Cheer Force Elite", "Fearless", "L3 Youth - Flex", "WC"],
+  ["Y", "Texas Ultimate Cheer and Tumble", "Revolution", "L1 Youth - Flex", "WC"],
+  ["Y", "Spirit Xtreme", "Brave", "L1 Youth - Flex", "WC"],
+  ["Y", "Thunder Barcelona", "Sparkly", "L2 Youth Small", "AL"],
+  ["Y", "TNT ALL STARS NORTH", "SKY ROCKET", "L1 Youth Medium", "AL"],
+  ["Y", "Top Dawg Cheer & Tumbling", "Wolf Pack", "L2 Youth - Flex", "WC"],
+  ["Y", "Top Notch Allstars", "PUMAS", "L2 Youth - Flex", "WC"],
+  ["Y", "TWIST", "Twist Ladies", "L2 Youth Small", "AL"],
+  ["Y", "TWIST", "Twist MINI", "L1 Youth Small", "AL"],
+  ["Y", "TWIST", "TWIST REVOLUTION", "L1 Youth Small", "AL"],
+  ["Y", "Texas Aces Athletics", "Bank Roll", "L2 Youth - D2", "WC"],
+  ["Y", "Valley All-Stars", "Rockstars", "L2 Youth Small", "WC"],
+  ["Y", "Wildcats Cheerleader Leverkusen", "Tiny Wildcats", "L1 Youth Small", "AL"],
+  ["Y", "The Stingrays Allstars", "Radiant", "L2 Youth - Flex", "WC"],
+  ["Y", "Twisters Elite", "Voltage", "L2 Youth - Flex", "WC"]
+];
+const BIDS_UPDATED = "2026-11-18";
+const BID_EVENTS = { S: { name: "The Summit", eos: "summit" }, Y: { name: "The Youth Summit", eos: "youth" } };
+const BID_TYPES = { FP: "Full Paid", PP: "Partial Paid", AL: "At-Large", WC: "Wild Card" };
+const BID_ORDER = ["FP", "PP", "AL", "WC"];
+let SEL_BIDEV = "S";
+const BID_PROGRAM = { "The Stingrays Allstars": "The Stingray Allstars" };
+const bidName = r => { const p = BID_PROGRAM[r[1]] || r[1]; return !r[2] ? p : (r[2].toLowerCase().startsWith(p.toLowerCase()) ? r[2] : p + " " + r[2]); };
+function bidDivCode(d) {
+  if (/\bD2\b/.test(d)) return null;
+  const n = d.replace(/\s*-\s*/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const alias = { "l2 junior flex": "L2JFS", "l2 junior flex small": "L2JFS", "l3 youth flex": "L3YFS", "l3 youth flex small": "L3YFS" };
+  if (alias[n]) return alias[n];
+  const hit = Object.entries(DIVS).find(([, v]) => v.toLowerCase() === n);
+  return hit ? hit[0] : null;
+}
+function bidTeamCell(r) {
+  const n = bidName(r);
+  return TEAMS[n] && allScores(n).length ? `<button class="team-link" data-team="${esc(n)}">${esc(n)}</button>` : esc(n);
+}
+const bidPill = c => `<span class="bid ${c}">${BID_TYPES[c]}</span>`;
+// Best bid each team holds (either championship), shown as a short tag next to its name around the site
+const BID_SHORT = { FP: "P", PP: "PP", AL: "AL", WC: "WC" };
+const BID_OF = {};
+BIDS27.forEach(r => { const n = bidName(r), cur = BID_OF[n]; if (!cur || BID_ORDER.indexOf(r[4]) < BID_ORDER.indexOf(cur[4])) BID_OF[n] = r; });
+const bidTag = n => { const r = BID_OF[n]; return r ? ` <span class="bid tag ${r[4]}" title="${esc(BID_EVENTS[r[0]].name + " bid: " + BID_TYPES[r[4]])}">${BID_SHORT[r[4]]}</span>` : ""; };
+function renderBids() {
+  const ev = BID_EVENTS[SEL_BIDEV];
+  const [y, m, d] = BIDS_UPDATED.split("-").map(Number);
+  $("#bidsHint").textContent = "Bids to The Summit and The Youth Summit awarded so far this season, from Varsity's official list (last updated " + new Date(y, m - 1, d).toLocaleString("en-US", { month: "short", day: "numeric" }) + "). New Summit bids are revealed Monday nights. Mini Elite Neon heads to the Northeast Regional Summit, which isn't tracked here.";
+  $("#bidEvSwitch").innerHTML = Object.entries(BID_EVENTS).map(([k, e]) => `<button type="button" data-bidev="${k}" aria-pressed="${k === SEL_BIDEV}">${esc(e.name)}<small>${BIDS27.filter(r => r[0] === k).length} bids</small></button>`).join("");
+  const all = BIDS27.filter(r => r[0] === SEL_BIDEV);
+  $("#bidStats").innerHTML = BID_ORDER.map(c => `<div class="stat"><b>${all.filter(r => r[4] === c).length}</b><span>${BID_TYPES[c]}</span></div>`).join("");
+  const sortBids = (a, b) => BID_ORDER.indexOf(a[4]) - BID_ORDER.indexOf(b[4]) || bidName(a).localeCompare(bidName(b));
+  $("#bidOurs").innerHTML = OUR.filter(o => !o.retired && o.eos === ev.eos).map(o => {
+    const code = DIVCODE[o.div];
+    const rs = all.filter(r => bidDivCode(r[3]) === code).sort(sortBids);
+    const ours = rs.find(r => bidName(r) === o.team || (r[1].startsWith("Star Athletics") && o.team.endsWith(r[2])));
+    const label = esc(o.team.replace("Star Athletics ", ""));
+    return `<div class="card" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3 style="margin:0">${label} <span class="hint" style="margin:0">${esc(o.div)}</span></h3>
+      ${ours ? bidPill(ours[4]) : '<span class="pill">No bid yet</span>'}</div>
+      ${rs.length ? `<ul class="bidlist">${rs.map(r => `<li class="${r === ours ? "mine" : ""}"><span>${bidTeamCell(r)}</span>${bidPill(r[4])}</li>`).join("")}</ul>`
+        : '<p class="empty" style="margin:6px 0 0">No bids in this division yet.</p>'}
+    </div>`;
+  }).join("") || '<p class="empty">None of our teams go to this championship.</p>';
+  const type = $("#bidType").value, q = $("#bidSearch").value.trim().toLowerCase();
+  const list = all.filter(r => (!type || r[4] === type) && (!q || (bidName(r) + " " + r[3]).toLowerCase().includes(q))).sort(sortBids);
+  $("#bidTable").innerHTML = `<thead><tr><th>Team</th><th>Division</th><th>Bid</th></tr></thead><tbody>${
+    list.length ? list.map(r => `<tr><td>${bidTeamCell(r)}</td><td>${esc(r[3])}</td><td>${bidPill(r[4])}</td></tr>`).join("")
+    : '<tr><td colspan="3" class="empty">No bids match.</td></tr>'}</tbody>`;
+}
+
 /* ======================= VIEW SWITCHING ======================= */
-const VIEWS = ["season", "preview", "teams", "compare", "fields", "seasons", "worlds"];
+const VIEWS = ["season", "preview", "teams", "compare", "fields", "seasons", "worlds", "bids"];
 function setView(v) {
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "panel-" + v);
@@ -1961,12 +2341,15 @@ $("#modeSelect").addEventListener("change", e => { RANK_MODE = e.target.value; r
 $("#teamSearch").addEventListener("input", renderTeams);
 $("#cmpA").addEventListener("change", renderCompare);
 $("#cmpB").addEventListener("change", renderCompare);
+$("#bidType").addEventListener("change", renderBids);
+$("#bidSearch").addEventListener("input", renderBids);
 document.addEventListener("click", e => {
   const o = e.target.closest("[data-our]"); if (o) { setOur(o.dataset.our); return; }
   const sz = e.target.closest("[data-season]"); if (sz) { SEL_SEASON = sz.dataset.season; renderSeasons(); return; }
   const st = e.target.closest("[data-stand]"); if (st) { SEL_STAND = st.dataset.stand; renderSeasons(); return; }
   const cp = e.target.closest("[data-comp]"); if (cp) { SEL_COMP = cp.dataset.comp; renderFields(); return; }
   const wd = e.target.closest("[data-wdiv]"); if (wd) { SEL_WDIV = wd.dataset.wdiv; renderWorlds(); return; }
+  const be = e.target.closest("[data-bidev]"); if (be) { SEL_BIDEV = be.dataset.bidev; renderBids(); return; }
   const t = e.target.closest(".team-link"); if (t) { showTeam(t.dataset.team); return; }
   const c = e.target.closest(".chip-btn"); if (c) { $("#divSelect").value = c.dataset.ev; renderPreview(); setView("preview"); }
 });
@@ -1978,9 +2361,11 @@ setOur(saved || "phoenix");
 SEL_STAND = (saved || "phoenix"); renderSeasons();
 renderFields();
 renderWorlds();
+renderBids();
 const startView = location.hash.slice(1);
 if (VIEWS.includes(startView) && startView !== "season") setView(startView);
 </script>
+<p class="wrap hint" id="bidKey" style="margin-top:18px">* Bid tags next to team names: <span class="bid tag FP">P</span> Paid bid · <span class="bid tag PP">PP</span> Partial paid bid · <span class="bid tag AL">AL</span> At-large bid · <span class="bid tag WC">WC</span> Wild card bid. Bids are to The Summit or The Youth Summit for the 2026–27 season. See the Bids tab for the full list.</p>
 <footer class="site wrap">© 2026 Heather Natoli · Cheer Score Tracker</footer>
 </body>
 </html>
