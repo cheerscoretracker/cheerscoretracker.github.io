@@ -1827,7 +1827,7 @@ function renderSeasons() {
     else body = `<p class="hint" style="margin:6px 0 0">No scores on file for this season${o.isNew ? " (new team this year)" : ""}.</p>`;
     return `<div class="card" style="margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
-        <h3 style="margin:0"><button class="team-link" data-team="${esc(o.team)}">${esc(label)}</button></h3>
+        <h3 style="margin:0"><button class="team-link" data-team="${esc(o.team)}">${esc(label)}</button>${bidTag(o.team)}</h3>
         <span class="hint" style="margin:0">${div ? esc(div) : ""}</span>
       </div>
       ${rs.length ? `<div class="stats compact" style="margin:8px 0 0">
@@ -1853,7 +1853,7 @@ function renderSeasons() {
   }).filter(x => x.rs.length).sort((a, b) => b.s.avg - a.s.avg);
   if (!rows.length) { $("#standTable").innerHTML = `<tbody><tr><td class="empty">No ${esc(pick.div)} scores on file for ${esc(se)} yet.</td></tr></tbody>`; return; }
   $("#standTable").innerHTML = `<thead><tr><th>#</th><th>Team</th><th class="num">Avg</th><th class="num">Best</th><th class="num">Comps</th><th class="num">Wins</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${i === 0 ? "top1" : ""} ${isOurs(x.t) ? "mine" : ""}">
-    <td class="rank">${i + 1}</td><td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button></td>
+    <td class="rank">${i + 1}</td><td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button>${bidTag(x.t)}</td>
     <td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${fmt(x.s.best)}</td><td class="num">${compCount(x.rs)}</td>
     <td class="num">${x.rs.filter(r => r.place === 1 && r.round !== "Semis" && r.round !== "Wild Card").length}</td></tr>`).join("")}</tbody>`;
 }
