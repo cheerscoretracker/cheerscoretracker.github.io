@@ -73,9 +73,13 @@ nav { display: flex; gap: 4px; }
 .more-menu { position: absolute; right: 0; top: 100%; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: grid; }
 .more-menu[hidden] { display: none; }
 .side2 { display: grid; gap: 14px; margin-bottom: 16px; align-items: start; }
-@media (min-width: 760px) { .side2 { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
 .small-box { padding: 12px; }
 .small-box h3 { font-size: 17px; }
+.small-box summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.small-box summary::-webkit-details-marker { display: none; }
+.small-box summary::after { content: "Show more ▾"; font-size: 14px; color: var(--accent); white-space: nowrap; }
+.small-box details[open] summary::after { content: "Show less ▴"; }
+.small-box summary h3 { margin: 0; }
 .small-box ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
 .small-box li { padding: 5px 0; border-bottom: 1px solid var(--line); }
 .small-box li:last-child { border-bottom: 0; }
@@ -1913,9 +1917,9 @@ function renderSeason() {
   $("#roster27").innerHTML = rosterCard(o);
   const mon = s => d(s).toLocaleString("en-US", { month: "short" });
   const past = ownResults(o.team).filter(r => r.season === S26).sort((a, b) => a.date.localeCompare(b.date));
-  $("#last26").innerHTML = `<h3>${esc(o.team.replace("Star Athletics ", ""))} last season</h3>` + (past.length
+  $("#last26").innerHTML = `<details><summary><h3>${esc(o.team.replace("Star Athletics ", ""))} last season${past.length ? ` <span class="hint" style="font-family:var(--font-body);font-size:14px;text-transform:none">${past.length} competitions</span>` : ""}</h3></summary>` + (past.length
     ? `<ul>${past.map(r => `<li>${d(r.date).toLocaleString("en-US", { month: "short", day: "numeric" })} · ${esc(r.comp)}${r.round && r.round !== "Finals" ? " " + esc(r.round) : ""} · ${r.place ? ordinal(r.place) + " · " : ""}<b>${fmt(r.score)}</b>${r.div && r.div !== o.div ? ` <span class="hint">(${esc(r.div)})</span>` : ""}</li>`).join("")}</ul>`
-    : `<p class="hint" style="margin:6px 0 0">${o.isNew ? "Brand-new team this season, so there's no 2025–26 history." : "No 2025–26 scores on file."}</p>`);
+    : `<p class="hint" style="margin:6px 0 0">${o.isNew ? "Brand-new team this season, so there's no 2025–26 history." : "No 2025–26 scores on file."}</p>`) + `</details>`;
   $("#sched").innerHTML = SCHEDULE.map((c, i) => {
     const s = d(c.start), e = d(c.end);
     const range = s.getMonth() === e.getMonth() ? `${s.getDate()}–${e.getDate()}` : `${s.getDate()}–${mon(c.end)} ${e.getDate()}`;
