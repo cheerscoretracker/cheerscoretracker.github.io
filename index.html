@@ -1723,7 +1723,6 @@ OUR.forEach(o => { TEAMS[o.team] = TEAMS[o.team] || { results: [] }; });
 const ROSTER27 = [
   { div: "L5 Senior Small", team: "Star Athletics Phoenix", status: "in", note: "First competition: Spirit Cheer, Jan 9–10." },
   { div: "L5 Senior Small", team: "NFINITE All Stars Code Black", status: "in", note: "NFINITE combined two of last season's teams. Code Black is their L5 Senior Small team now; Lady Bullets' history is shown with it." },
-  { div: "L5 Senior Small", team: "Spirit Xtreme Lady X", status: "in", note: "Already competing: 2nd with 94.40 at Aloha North Texas Showdown (Nov 14)." },
   { div: "L5 Senior Small", team: "Louisiana Cheer Force Neon", status: "out", note: "Listed in L5 Senior - Evaluation this season." },
   { div: "L4 Senior Medium", team: "Star Athletics Onyx", status: "in", note: "7th at the Summit last season. First competition: Spirit Cheer, Jan 9–10." },
   { div: "L4 Junior Small", team: "Star Athletics Aura", status: "in", note: "Brand-new team this season, so there are no scores yet. Rivals' history is below." },
@@ -1734,67 +1733,7 @@ const ROSTER27 = [
   { div: "L3 Youth Flex Small", team: "Star Athletics Spark", status: "in", note: "Moved to the Flex division this season (last year L3 Youth Small: won Spirit Cheer, Cheersport, Wildwood and CANAM; 3rd at the Youth Summit)." },
   { div: "L2 Youth Small", team: "Star Athletics Glow", status: "in", note: "Same division as last season: won Cheersport and Wildwood; 13th at the Youth Summit." },
   { div: "L1 Youth Medium", team: "Star Athletics Youth Black", status: "in", note: "Same division as last season: won Spirit Cheer, 2nd at Coastal, Wildwood and CANAM." },
-  { div: "L1 Youth Medium", team: "CheerVille HV Terminators", status: "in", note: "Already competing: 3rd with 91.58 at ASC Return to Atlantis Nashville Showdown (Nov 22). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "Star Athletics Mini Elite Neon", status: "in", note: "Some results sites list it as just \"Neon.\" Last season: won Spirit Cheer, Cheersport, Coastal and Wildwood, and was 2nd at CANAM." },
-  { div: "L4 Junior Small", team: "Inspire Athletics Obsession", status: "in", note: "Already competing: 1st with 96.63 at JAMfest Concord Classic (Dec 6). Faced us in this division last season." },
-  { div: "L4.2 Senior Coed Medium", team: "Cheer Extreme Kernersville Spotlight", status: "in", note: "Already competing: 1st with 94.60 at CHEERSPORT Raleigh Classic (Nov 8). Faced us in this division last season." },
-  { div: "L4 Senior Medium", team: "Memphis Pride Cheer BlackSmack", status: "in", note: "Already competing: 2nd with 94.95 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L5 Senior Small", team: "Champion Cheer Lady Light", status: "in", note: "Already competing: 1st with 97.87 at Aloha North Texas Showdown (Nov 14). Faced us in this division last season." },
-  { div: "L2 Youth Small", team: "Prodigy All Stars Blizzard", status: "in", note: "Already competing: 5th with 93.97 at Encore Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "Victory Vipers Hydra", status: "in", note: "Already competing: 1st with 95.87 at Aloha Trenton Showdown (Nov 21). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "Long Island Cheer STEEL", status: "in", note: "Already competing: 2nd with 94.53 at Aloha Trenton Showdown (Nov 21). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "Long Island Cheer Glitz", status: "in", note: "Already competing: 2nd with 94.20 at Aloha Trenton Showdown (Nov 21). Faced us in this division last season." },
-  { div: "L2 Junior Flex Small", team: "USA Wildcats Cheetahs", status: "in", note: "Already competing: 3rd with 95.50 at Aloha Trenton Showdown (Nov 21). Faced us in this division last season." },
-  { div: "L2 Youth Small", team: "Gravity Cheer Asteroids", status: "in", note: "Already competing: 2nd with 90.00 at Aloha Trenton Showdown (Nov 21). Faced us in this division last season." },
-  { div: "L4 Junior Small", team: "Long Island Cheer Prodigy", status: "in", note: "Already competing: 1st with 96.53 at Aloha Trenton Showdown (Nov 21). Faced us in this division last season." },
-  { div: "L4 Junior Small", team: "Platinum Athletics PAC Dynasty", status: "in", note: "Already competing: 1st with 95.89 at Champion Cheer and Dance Grand Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L5 Senior Small", team: "Cheer Extreme Kernersville Bombshells", status: "in", note: "Already competing: 1st with 94.58 at ASC Clash of the Titans Concord Showdown (Nov 22). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "Rival Athletics Infinity", status: "in", note: "Already competing: 1st with 93.77 at ATC Utah Challenge (Nov 21). Faced us in this division last season." },
-  { div: "L4 Junior Small", team: "Rival Athletics Revenge", status: "in", note: "Already competing: 1st with 96.17 at ATC Utah Challenge (Nov 21). Faced us in this division last season." },
-  { div: "L5 Senior Small", team: "ACE Cheer Company Phoenix", status: "in", note: "Already competing: 1st with 93.42 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "ATA Inferno", status: "in", note: "Already competing: 2nd with 95.96 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L3 Youth Flex Small", team: "Premier Athletics Columbia WOLFPAC- FURY", status: "in", note: "Already competing: 4th with 94.17 at WSF Grand Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L3 Junior Medium", team: "Central Jersey All Stars Bombsquad", status: "in", note: "Already competing: 1st with 97.53 at WSF Grand Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L4.2 Senior Coed Medium", team: "ATA Oxygen", status: "in", note: "Already competing: 1st with 95.32 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L4 Senior Medium", team: "Top Gun All Stars 24k", status: "in", note: "Already competing: 1st with 97.47 at Spirit Cheer Dance Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "All-Star Revolution UNITY", status: "in", note: "Already competing: 2nd with 95.51 at Encore Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L3 Junior Medium", team: "All-Star Revolution Liberty", status: "in", note: "Already competing: 1st with 99.00 at Cheer Power Houston Christmas Showdown (Dec 6). Faced us in this division last season." },
-  { div: "L4 Senior Medium", team: "All-Star Revolution Victory", status: "in", note: "Already competing: 2nd with 93.42 at Encore Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L5 Senior Small", team: "SCV All Stars Senior Steel", status: "in", note: "Already competing: 1st with 94.38 at One Up SoCal Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L4.2 Senior Coed Medium", team: "The California All Stars - Ontario Electric", status: "in", note: "Already competing: 1st with 90.60 at One Up SoCal Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L4 Senior Medium", team: "Oregon Dream Teams Vanity", status: "in", note: "Already competing: 2nd with 94.23 at The American Northwest Portland Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L2 Junior Flex Small", team: "Nor Cal Elite All Stars - San Ramon Aura", status: "in", note: "Already competing: 2nd with 97.67 at Cheer Power Holiday Roseville Showdown (Dec 6). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "Nor Cal Elite All-Stars - Sacramento HERO", status: "in", note: "Already competing: 1st with 96.16 at Cheer Power Holiday Roseville Showdown (Dec 6). Faced us in this division last season." },
-  { div: "L5 Senior Small", team: "Infinity Allstars Lady Legends", status: "in", note: "Already competing: 1st with 94.10 at JAMfest Jacksonville Classic (Dec 6). Faced us in this division last season." },
-  { div: "L3 Youth Flex Small", team: "Infinity Allstars Diamonds", status: "in", note: "Already competing: 1st with 91.93 at JAMfest Jacksonville Classic (Dec 6). Faced us in this division last season." },
-  { div: "L1 Youth Medium", team: "Inspire Athletics Blue Ops", status: "in", note: "Already competing: 1st with 92.53 at JAMfest Concord Classic (Dec 6). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "Diamonds All Stars Mini Models", status: "in", note: "Already competing: 1st with 94.74 at UCA Sevierville Showdown (Dec 6). Faced us in this division last season." },
-  { div: "L3 Junior Medium", team: "East Celebrity Elite - Hingham JEMS", status: "in", note: "Already competing: 1st with 97.13 at America's Best Springfield Challenge (Dec 6). Faced us in this division last season." },
-  { div: "L2 Youth Small", team: "East Celebrity Elite - Hingham SPICE", status: "in", note: "Already competing: 1st with 97.40 at America's Best Springfield Challenge (Dec 6). Faced us in this division last season." },
-  { div: "L4 Senior Medium", team: "Spirit of Texas Royal Divas", status: "in", note: "Already competing: 1st with 96.69 at Encore Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L4 Senior Medium", team: "Cheer Athletics - Plano Sassycats", status: "in", note: "Already competing: 2nd with 95.61 at Spirit Celebration Christmas Grand Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L4.2 Senior Coed Medium", team: "Woodlands Elite - Humble Blue Angels", status: "in", note: "Already competing: 2nd with 91.37 at Spirit Celebration Christmas Grand Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L3 Junior Medium", team: "Spirit of Texas Purple Aces", status: "in", note: "Already competing: 3rd with 93.57 at Encore Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "Tech Cheer - Cedar Park Sharpshooters", status: "in", note: "Already competing: 1st with 97.74 at Encore Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L2 Youth Small", team: "NJ Premier All Stars Royalty", status: "in", note: "Already competing: 3rd with 92.40 at Champion Cheer and Dance Grand Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "Power Athletics - Maryland Power Puff Girls", status: "in", note: "Already competing: 1st with 95.44 at Champion Cheer and Dance Grand Nationals (Dec 6). Faced us in this division last season." },
-  { div: "L1 Junior Small", team: "Rock Solid All Stars WRATH", status: "in", note: "Already competing: 2nd with 95.83 at Spirit Cheer Dance Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "ATA Helium", status: "in", note: "Already competing: 1st with 96.11 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "Cheer Athletics - Pittsburgh Copperkitties", status: "in", note: "Already competing: 2nd with 95.36 at CHEERSPORT Pittsburgh Classic (Dec 12). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "Rock Solid All Stars ANGELS", status: "in", note: "Already competing: 1st with 97.65 at Spirit Cheer Dance Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L1 Mini Small", team: "Upper Merion All Stars Mini Elite", status: "in", note: "Already competing: 2nd with 93.68 at Encore Philly Showdown (Dec 13). Faced us in this division last season." },
-  { div: "L1 Youth Medium", team: "ATA Lake Norman Evolution", status: "in", note: "Already competing: 1st with 95.02 at Aloha Gatlinburg Showdown (Dec 13). Faced us in this division last season." },
-  { div: "L1 Youth Medium", team: "Star Athletics ATL Bullseye", status: "in", note: "Already competing: 3rd with 92.87 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L2 Youth Small", team: "Cheer St Louis Radiance", status: "in", note: "Already competing: 1st with 96.90 at America's Best Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L2 Youth Small", team: "Top Gun All Stars Deja2", status: "in", note: "Already competing: 1st with 95.89 at Spirit Cheer Dance Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L3 Junior Medium", team: "Louisiana Cheer Force Pink", status: "in", note: "Already competing: 1st with 96.19 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L3 Junior Medium", team: "Upper Merion All Stars Frost", status: "in", note: "Already competing: 1st with 95.05 at Encore Philly Showdown (Dec 13). Faced us in this division last season." },
-  { div: "L3 Youth Flex Small", team: "Cheer Athletics Emerald Coast Sun Sabr3s", status: "in", note: "Already competing: 3rd with 93.95 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L4 Junior Small", team: "Dakota Spirit Enfuego", status: "in", note: "Already competing: 2nd with 97.21 at America's Best Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L4 Junior Small", team: "Jersey All Stars Kryptonite", status: "in", note: "Already competing: 1st with 96.71 at Encore Philly Showdown (Dec 13). Faced us in this division last season." },
-  { div: "L4 Senior Medium", team: "The Stingray Allstars Sugar", status: "in", note: "Already competing: 1st with 97.85 at ASC Battle Under the Big Top (Dec 13). Faced us in this division last season." },
-  { div: "L5 Senior Small", team: "Stars Vipers Katy Cobra Kai", status: "in", note: "Already competing: 1st with 95.84 at Encore Grand Nationals (Dec 13). Faced us in this division last season." },
-  { div: "L5 Senior Small", team: "Woodlands Elite - Katy Shell Shock", status: "in", note: "Already competing: 2nd with 94.95 at Encore Grand Nationals (Dec 13). Faced us in this division last season." }
+  { div: "L1 Mini Small", team: "Star Athletics Mini Elite Neon", status: "in", note: "Some results sites list it as just \"Neon.\" Last season: won Spirit Cheer, Cheersport, Coastal and Wildwood, and was 2nd at CANAM." }
 ];
 
 /* ---- 2024–25 L4 / L4.2 Senior: NCA 2025 scouting sheet ---- */
@@ -1901,6 +1840,35 @@ function otherDivNote(c, o, quietIfNone) {
 function renderSwitch() {
   $("#ourSwitch").innerHTML = OUR.filter(o => !o.retired).map(o => `<button type="button" data-our="${o.key}" aria-pressed="${o.key === CURRENT.key}">${esc(o.team.replace("Star Athletics ", ""))}<small>${esc(o.div)}${o.isNew ? " · new" : ""}</small></button>`).join("");
 }
+let ROSTER_ALL = false;
+// "What we know so far": built from this season's results; ROSTER27 holds only special-case notes
+function rosterCard(o) {
+  const day = x => { const [y, m, dd] = x.split("-").map(Number); return new Date(y, m - 1, dd).toLocaleString("en-US", { month: "short", day: "numeric" }); };
+  const ours26 = ownResults(o.team).filter(r => r.season === S26);
+  const teams = Object.keys(TEAMS).filter(t => !FORMERLY_OF.has(t)).map(t => {
+    const rs = results(t).filter(r => r.season === S27 && r.div === o.div).sort((a, b) => a.date.localeCompare(b.date));
+    if (!rs.length) return null;
+    const prev = ownResults(t).concat(FORMERLY[t] ? ownResults(FORMERLY[t]) : []).filter(r => r.season === S26);
+    const faced = t !== o.team && prev.some(r => ours26.some(q => q.comp === r.comp && q.date === r.date && q.div === r.div));
+    const lastYear = t !== o.team && prev.some(r => r.div === o.div);
+    return { t, s: stats(rs.map(r => r.score)), last: rs[rs.length - 1], faced, lastYear };
+  }).filter(Boolean).sort((a, b) => b.s.avg - a.s.avg);
+  const shown = ROSTER_ALL ? teams : teams.filter((x, i) => i < 5 || x.t === o.team);
+  const tag = x => x.faced ? ' <span class="pill accent" title="Competed against us in this division last season">Faced us</span>'
+    : x.lastYear ? ' <span class="pill" title="Was in this division last season">In div. last year</span>' : "";
+  const rows = shown.map(x => `<tr class="${x.t === o.team ? "mine" : ""}"><td class="rank">${teams.indexOf(x) + 1}</td>
+    <td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button>${bidTag(x.t)}${tag(x)}
+    <div class="hint" style="margin:2px 0 0;font-size:13px">Latest: ${x.last.place ? ordinal(x.last.place) + " · " : ""}${fmt(x.last.score)} · ${esc(x.last.comp)}, ${day(x.last.date)}</div></td>
+    <td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${x.s.n}</td></tr>`).join("");
+  const notes = ROSTER27.filter(x => x.div === o.div);
+  return `<h3>2026–27 ${esc(o.div)}: what we know so far</h3>
+    ${teams.length ? `<div class="tablewrap" style="margin-top:8px"><table style="min-width:0"><thead><tr><th>#</th><th>Team</th><th class="num">Avg</th><th class="num">Comps</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${teams.length > shown.length || ROSTER_ALL && teams.length > 5 ? `<button type="button" class="chip-btn" data-rosterall style="margin-top:8px">${ROSTER_ALL ? "Show top 5" : "Show all " + teams.length + " teams"}</button>` : ""}`
+    : `<p class="empty" style="margin:6px 0 0">No 2026–27 results in this division yet.</p>`}
+    ${notes.length ? `<ul style="margin:10px 0 0;padding-left:18px;font-size:15px">${notes.map(x => `<li style="margin-bottom:4px">${x.status === "in" ? "" : '<span class="pill warn">Moved</span> '}<button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>${bidTag(x.team)}: ${esc(x.note)}</li>`).join("")}</ul>` : ""}
+    <p class="hint" style="margin:8px 0 0">Ranked by this season's average. For who we'll actually face at each competition, see <button type="button" class="team-link" data-goview="fields">Matchups</button>.</p>`;
+}
+const FORMERLY_OF = new Set(Object.values(FORMERLY));
 function renderSeason() {
   const o = CURRENT;
   $("#seasonTitle").textContent = o.team + " · " + o.div;
@@ -1923,11 +1891,7 @@ function renderSeason() {
       : `<div class="stat"><span>Last season avg</span><b>${fmt(ph.avg)}</b></div>
          <div class="stat"><span>Last season best</span><b>${fmt(ph.best)}</b></div>
          ${o.eos === "neregional" ? `<div class="stat"><span>Season ends at</span><b style="font-size:18px;line-height:1.2">NE Regional Summit</b></div>` : `<div class="stat"><span>${o.eos === "youth" ? "2026 Youth Summit" : "2026 Summit"}</span><b style="font-size:20px;line-height:1.2">${summitRow ? esc(summitRow.finish) : "—"}</b></div>`}`}`;
-  const roster = ROSTER27.filter(x => x.div === o.div);
-  $("#roster27").innerHTML = `<h3>2026–27 ${esc(o.div)}: what we know so far</h3>
-    <ul style="margin:6px 0 0;padding-left:18px">${roster.map(x => `<li style="margin-bottom:6px">${x.status === "in" ? '<span class="pill good">In division</span>' : '<span class="pill warn">Moved</span>'}
-      <button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>${bidTag(x.team)}: ${esc(x.note)}</li>`).join("")}</ul>
-    <p class="hint" style="margin:6px 0 0">Most teams haven't competed yet this season. This list grows as results and performance orders post.</p>`;
+  $("#roster27").innerHTML = rosterCard(o);
   const mon = s => d(s).toLocaleString("en-US", { month: "short" });
   const past = ownResults(o.team).filter(r => r.season === S26).sort((a, b) => a.date.localeCompare(b.date));
   $("#last26").innerHTML = `<h3>${esc(o.team.replace("Star Athletics ", ""))}'s 2025–26 season: every competition</h3>` + (past.length
@@ -3016,7 +2980,7 @@ function setView(v) {
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
 }
 function setOur(key) {
-  CURRENT = OUR.find(o => o.key === key) || OUR[0];
+  CURRENT = OUR.find(o => o.key === key) || OUR[0]; ROSTER_ALL = false;
   try { localStorage.setItem("ccs-our", CURRENT.key); } catch (e) {}
   renderSwitch(); renderSeason();
   const ev = EVENTS.find(e => e.comp === SUMMIT && e.division === CURRENT.div);
@@ -3053,6 +3017,8 @@ document.addEventListener("click", e => {
   const cp = e.target.closest("[data-comp]"); if (cp) { SEL_COMP = cp.dataset.comp; renderFields(); return; }
   const wd = e.target.closest("[data-wdiv]"); if (wd) { SEL_WDIV = wd.dataset.wdiv; renderWorlds(); return; }
   const be = e.target.closest("[data-bidev]"); if (be) { SEL_BIDEV = be.dataset.bidev; renderBids(); return; }
+  const ra = e.target.closest("[data-rosterall]"); if (ra) { ROSTER_ALL = !ROSTER_ALL; renderSeason(); return; }
+  const gv = e.target.closest("[data-goview]"); if (gv) { setView(gv.dataset.goview); window.scrollTo(0, 0); return; }
   const t = e.target.closest(".team-link"); if (t) { showTeam(t.dataset.team); return; }
   const c = e.target.closest(".chip-btn"); if (c) { $("#divSelect").value = c.dataset.ev; renderPreview(); setView("preview"); }
 });
