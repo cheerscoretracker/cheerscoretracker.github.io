@@ -1723,7 +1723,6 @@ OUR.forEach(o => { TEAMS[o.team] = TEAMS[o.team] || { results: [] }; });
 const ROSTER27 = [
   { div: "L5 Senior Small", team: "Star Athletics Phoenix", status: "in", note: "First competition: Spirit Cheer, Jan 9–10." },
   { div: "L5 Senior Small", team: "NFINITE All Stars Code Black", status: "in", note: "NFINITE combined two of last season's teams. Code Black is their L5 Senior Small team now; Lady Bullets' history is shown with it." },
-  { div: "L5 Senior Small", team: "Louisiana Cheer Force Neon", status: "out", note: "Listed in L5 Senior - Evaluation this season." },
   { div: "L4 Senior Medium", team: "Star Athletics Onyx", status: "in", note: "7th at the Summit last season. First competition: Spirit Cheer, Jan 9–10." },
   { div: "L4 Junior Small", team: "Star Athletics Aura", status: "in", note: "Brand-new team this season, so there are no scores yet. Rivals' history is below." },
   { div: "L4.2 Senior Coed Medium", team: "Star Athletics Platinum", status: "in", note: "Moved from L4.2 Senior Medium (all-girl) to coed this season. Last year: 5th at the Summit, and won Coastal and Wildwood." },
@@ -1860,12 +1859,12 @@ function rosterCard(o) {
     <td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button>${bidTag(x.t)}${tag(x)}
     <div class="hint" style="margin:2px 0 0;font-size:13px">Latest: ${x.last.place ? ordinal(x.last.place) + " · " : ""}${fmt(x.last.score)} · ${esc(x.last.comp)}, ${day(x.last.date)}</div></td>
     <td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${x.s.n}</td></tr>`).join("");
-  const notes = ROSTER27.filter(x => x.div === o.div);
+  const notes = ROSTER27.filter(x => x.div === o.div && x.status !== "out");
   return `<h3>2026–27 ${esc(o.div)}: what we know so far</h3>
     ${teams.length ? `<div class="tablewrap" style="margin-top:8px"><table style="min-width:0"><thead><tr><th>#</th><th>Team</th><th class="num">Avg</th><th class="num">Comps</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${teams.length > shown.length || ROSTER_ALL && teams.length > 5 ? `<button type="button" class="chip-btn" data-rosterall style="margin-top:8px">${ROSTER_ALL ? "Show top 5" : "Show all " + teams.length + " teams"}</button>` : ""}`
     : `<p class="empty" style="margin:6px 0 0">No 2026–27 results in this division yet.</p>`}
-    ${notes.length ? `<ul style="margin:10px 0 0;padding-left:18px;font-size:15px">${notes.map(x => `<li style="margin-bottom:4px">${x.status === "in" ? "" : '<span class="pill warn">Moved</span> '}<button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>${bidTag(x.team)}: ${esc(x.note)}</li>`).join("")}</ul>` : ""}
+    ${notes.length ? `<ul style="margin:10px 0 0;padding-left:18px;font-size:15px">${notes.map(x => `<li style="margin-bottom:4px"><button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>${bidTag(x.team)}: ${esc(x.note)}</li>`).join("")}</ul>` : ""}
     <p class="hint" style="margin:8px 0 0">Ranked by this season's average. For who we'll actually face at each competition, see <button type="button" class="team-link" data-goview="fields">Matchups</button>.</p>`;
 }
 const FORMERLY_OF = new Set(Object.values(FORMERLY));
