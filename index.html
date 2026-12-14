@@ -72,6 +72,13 @@ nav { display: flex; gap: 4px; }
 .more { position: relative; }
 .more-menu { position: absolute; right: 0; top: 100%; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: grid; }
 .more-menu[hidden] { display: none; }
+.side2 { display: grid; gap: 14px; margin-bottom: 16px; align-items: start; }
+@media (min-width: 760px) { .side2 { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+.small-box { padding: 12px; }
+.small-box h3 { font-size: 17px; }
+.small-box ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
+.small-box li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.small-box li:last-child { border-bottom: 0; }
 @media (max-width: 420px) { nav { gap: 0; } header nav > button[data-view], header .more > button { font-size: 16px; padding: 10px 6px; letter-spacing: .2px; } }
 .more-menu button { color: var(--ink); text-align: left; border-bottom: 0; border-radius: 6px; padding: 10px 12px; }
 .more-menu button[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
@@ -241,8 +248,10 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
     <h2 id="seasonTitle"></h2>
     <p class="hint">The 2026–27 schedule through the end-of-season championship, with what happened in this division at each competition last season. Each competition's field gets added when the performance order posts, usually about a week before.</p>
     <div class="headline" id="seasonHead"></div>
-    <div class="card" id="roster27" style="margin-bottom:16px"></div>
-    <div class="card" id="last26" style="margin-bottom:16px"></div>
+    <div class="side2">
+      <div class="card" id="roster27"></div>
+      <div class="card small-box" id="last26"></div>
+    </div>
     <div class="sched" id="sched"></div>
   </section>
 
@@ -1905,8 +1914,8 @@ function renderSeason() {
   $("#roster27").innerHTML = rosterCard(o);
   const mon = s => d(s).toLocaleString("en-US", { month: "short" });
   const past = ownResults(o.team).filter(r => r.season === S26).sort((a, b) => a.date.localeCompare(b.date));
-  $("#last26").innerHTML = `<h3>${esc(o.team.replace("Star Athletics ", ""))}'s 2025–26 season: every competition</h3>` + (past.length
-    ? `<ul style="margin:6px 0 0;padding-left:18px">${past.map(r => `<li style="margin-bottom:4px">${d(r.date).toLocaleString("en-US", { month: "short", day: "numeric" })} · ${esc(r.comp)}${r.round && r.round !== "Finals" ? " " + esc(r.round) : ""} · ${r.place ? ordinal(r.place) + " · " : ""}<b>${fmt(r.score)}</b>${r.div && r.div !== o.div ? ` <span class="hint">(${esc(r.div)})</span>` : ""}</li>`).join("")}</ul>`
+  $("#last26").innerHTML = `<h3>${esc(o.team.replace("Star Athletics ", ""))} last season</h3>` + (past.length
+    ? `<ul>${past.map(r => `<li>${d(r.date).toLocaleString("en-US", { month: "short", day: "numeric" })} · ${esc(r.comp)}${r.round && r.round !== "Finals" ? " " + esc(r.round) : ""} · ${r.place ? ordinal(r.place) + " · " : ""}<b>${fmt(r.score)}</b>${r.div && r.div !== o.div ? ` <span class="hint">(${esc(r.div)})</span>` : ""}</li>`).join("")}</ul>`
     : `<p class="hint" style="margin:6px 0 0">${o.isNew ? "Brand-new team this season, so there's no 2025–26 history." : "No 2025–26 scores on file."}</p>`);
   $("#sched").innerHTML = SCHEDULE.map((c, i) => {
     const s = d(c.start), e = d(c.end);
