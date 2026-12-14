@@ -1874,19 +1874,18 @@ function rosterCard(o) {
     return { t, s: stats(rs.map(r => r.score)), last: rs[rs.length - 1], faced, lastYear };
   }).filter(Boolean).sort((a, b) => b.s.avg - a.s.avg);
   const shown = ROSTER_ALL ? teams : teams.filter((x, i) => i < 5 || x.t === o.team);
-  const tag = x => x.faced ? ' <span class="pill accent" title="Competed against us in this division last season">Faced us</span>'
-    : x.lastYear ? ' <span class="pill" title="Was in this division last season">In div. last year</span>' : "";
+  const was = x => FORMERLY[x.t] ? ` <span class="pill" title="Same team as last season's ${esc(FORMERLY[x.t])}">formerly ${esc(FORMERLY[x.t].replace(/^NFINITE All Stars /, ""))}</span>` : "";
+  const tag = x => was(x) + (x.faced ? ' <span class="pill accent" title="Competed against us in this division last season">Faced us</span>'
+    : x.lastYear ? ' <span class="pill" title="Was in this division last season">In div. last year</span>' : "");
   const rows = shown.map(x => `<tr class="${x.t === o.team ? "mine" : ""}"><td class="rank">${teams.indexOf(x) + 1}</td>
     <td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button>${bidTag(x.t)}${tag(x)}
     <div class="hint" style="margin:2px 0 0;font-size:13px">Latest: ${x.last.place ? ordinal(x.last.place) + " · " : ""}${fmt(x.last.score)} · ${esc(x.last.comp)}, ${day(x.last.date)}</div></td>
     <td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${x.s.n}</td></tr>`).join("");
-  const notes = ROSTER27.filter(x => x.div === o.div && x.status !== "out");
   return `<h3>2026–27 ${esc(o.div)}: what we know so far</h3>
     ${teams.length ? `<div class="tablewrap" style="margin-top:8px"><table style="min-width:0"><thead><tr><th>#</th><th>Team</th><th class="num">Avg</th><th class="num">Comps</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${teams.length > shown.length || ROSTER_ALL && teams.length > 5 ? `<button type="button" class="chip-btn" data-rosterall style="margin-top:8px">${ROSTER_ALL ? "Show top 5" : "Show all " + teams.length + " teams"}</button>` : ""}`
     : `<p class="empty" style="margin:6px 0 0">No 2026–27 results in this division yet.</p>`}
-    ${notes.length ? `<ul style="margin:10px 0 0;padding-left:18px;font-size:15px">${notes.map(x => `<li style="margin-bottom:4px"><button class="team-link" data-team="${esc(x.team)}">${esc(x.team)}</button>${bidTag(x.team)}: ${esc(x.note)}</li>`).join("")}</ul>` : ""}
-    <p class="hint" style="margin:8px 0 0">Ranked by this season's average. For who we'll actually face at each competition, see <button type="button" class="team-link" data-goview="fields">Matchups</button>.</p>`;
+    <p class="hint" style="margin:8px 0 0">Ranked by this season's average · Who we'll face: <button type="button" class="team-link" data-goview="fields">Matchups</button></p>`;
 }
 const FORMERLY_OF = new Set(Object.values(FORMERLY));
 function renderSeason() {
@@ -1903,7 +1902,7 @@ function renderSeason() {
   Object.values(summitEntries).forEach(list => { const r = list.find(e => e.team === o.team); if (r) summitRow = r; });
   if (!summitRow) { const r = ownResults(o.team).find(x => x.comp === EOS[o.eos].lastName && x.place); if (r) summitRow = { finish: ordinal(r.place) + " (Finals" + (r.div !== o.div ? ", " + r.div : "") + ")" }; }
   $("#seasonHead").innerHTML = `
-    <div class="stat"><span>Next competition</span><b style="font-size:20px;line-height:1.2">${next ? esc(next.name) : "Season over"}</b></div>
+    <div class="stat"><span>Next up</span><b style="font-size:20px;line-height:1.2">${next ? esc(next.name) : "Season over"}</b>${next ? `<small class="hint" style="display:block;margin:2px 0 0;font-size:13px">${(() => { const [y1, m1, d1] = next.start.split("-").map(Number), [y2, m2, d2] = next.end.split("-").map(Number); const a = new Date(y1, m1 - 1, d1), b = new Date(y2, m2 - 1, d2); return a.toLocaleString("en-US", { month: "short" }) + " " + d1 + (d1 === d2 && m1 === m2 ? "" : "–" + (m1 === m2 ? "" : b.toLocaleString("en-US", { month: "short" }) + " ") + d2) + " · " + esc(next.city); })()}</small>` : ""}</div>
     <div class="stat"><span>Days to go</span><b>${days != null ? (days > 0 ? days : "This week") : "—"}</b></div>
     ${o.isNew
       ? `<div class="stat"><span>Last season</span><b style="font-size:20px;line-height:1.2">New team, no scores yet</b></div>
