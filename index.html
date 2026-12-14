@@ -75,6 +75,16 @@ nav { display: flex; gap: 4px; }
 .side2 { display: grid; gap: 14px; margin-bottom: 16px; align-items: start; }
 .small-box { padding: 12px; }
 .small-box h3 { font-size: 17px; }
+details.fold > summary { cursor: pointer; list-style: none; color: var(--accent); font-weight: 700; font-size: 14px; margin-top: 8px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: " ▾"; }
+details.fold[open] > summary::after { content: " ▴"; }
+@media (max-width: 640px) {
+  #ourSwitch { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; }
+  #ourSwitch::-webkit-scrollbar { display: none; }
+  #ourSwitch button { flex: 0 0 auto; white-space: nowrap; }
+  #ourSwitch button small { display: none; }
+}
 .small-box summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .small-box summary::-webkit-details-marker { display: none; }
 .small-box summary::after { content: "Show more ▾"; font-size: 14px; color: var(--accent); white-space: nowrap; }
@@ -250,7 +260,6 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
   <section class="panel" id="panel-season" role="tabpanel" aria-labelledby="tab-season">
     <div class="switch" id="ourSwitch" role="group" aria-label="Choose our team"></div>
     <h2 id="seasonTitle"></h2>
-    <p class="hint">The 2026–27 schedule through the end-of-season championship, with what happened in this division at each competition last season. Each competition's field gets added when the performance order posts, usually about a week before.</p>
     <div class="headline" id="seasonHead"></div>
     <div class="side2">
       <div class="card" id="roster27"></div>
@@ -1863,6 +1872,8 @@ function otherDivNote(c, o, quietIfNone) {
 }
 function renderSwitch() {
   $("#ourSwitch").innerHTML = OUR.filter(o => !o.retired).map(o => `<button type="button" data-our="${o.key}" aria-pressed="${o.key === CURRENT.key}">${esc(o.team.replace("Star Athletics ", ""))}<small>${esc(o.div)}${o.isNew ? " · new" : ""}</small></button>`).join("");
+  const selBtn = $("#ourSwitch [aria-pressed=true]"), sw = $("#ourSwitch");
+  if (selBtn && sw.scrollWidth > sw.clientWidth) sw.scrollLeft = selBtn.offsetLeft - sw.offsetLeft - (sw.clientWidth - selBtn.offsetWidth) / 2;
 }
 let ROSTER_ALL = false;
 // "What we know so far": built from this season's results; ROSTER27 holds only special-case notes
@@ -1939,7 +1950,7 @@ function renderSeason() {
       <div>
         <h3>${esc(c.name)}</h3>
         <div style="color:var(--muted)">${esc(c.city)} ${i === nextIdx ? '<span class="status live">Next up</span>' : '<span class="status">Upcoming</span>'}</div>
-        ${block}
+        ${i === nextIdx ? block : `<details class="fold"><summary>Last season's results here</summary>${block}</details>`}
       </div>
     </div>`;
   }).join("") + eosCard(o, d, mon);
