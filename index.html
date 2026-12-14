@@ -68,7 +68,13 @@ h1 span { color: var(--accent); }
 .sub { color: #c9c6e0; margin: 6px 0 14px; font-size: 15px; }
 .by { color: #fff; margin: 6px 0 0; font-size: 15px; font-weight: 600; letter-spacing: .3px; }
 footer.site { color: var(--muted); font-size: 13px; padding: 0 16px 32px; }
-nav { display: flex; gap: 4px; overflow-x: auto; }
+nav { display: flex; gap: 4px; }
+.more { position: relative; }
+.more-menu { position: absolute; right: 0; top: 100%; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: grid; }
+.more-menu[hidden] { display: none; }
+@media (max-width: 420px) { nav { gap: 0; } header nav > button[data-view], header .more > button { font-size: 16px; padding: 10px 6px; letter-spacing: .2px; } }
+.more-menu button { color: var(--ink); text-align: left; border-bottom: 0; border-radius: 6px; padding: 10px 12px; }
+.more-menu button[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
 @media (min-width: 700px) { nav { flex-wrap: wrap; } }
 nav button { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: .5px; text-transform: uppercase;
   background: transparent; color: #c9c6e0; border: 0; padding: 10px 12px; cursor: pointer; border-bottom: 4px solid transparent; white-space: nowrap; }
@@ -215,12 +221,15 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
     <nav role="tablist" aria-label="Sections">
       <button role="tab" id="tab-season" aria-controls="panel-season" aria-selected="true" data-view="season">Our Teams</button>
       <button role="tab" id="tab-fields" aria-controls="panel-fields" aria-selected="false" data-view="fields">Matchups</button>
-      <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" data-view="compare">Compare</button>
-      <button role="tab" id="tab-seasons" aria-controls="panel-seasons" aria-selected="false" data-view="seasons">Seasons</button>
       <button role="tab" id="tab-teams" aria-controls="panel-teams" aria-selected="false" data-view="teams">Teams</button>
-      <button role="tab" id="tab-preview" aria-controls="panel-preview" aria-selected="false" data-view="preview">Past Results</button>
-      <button role="tab" id="tab-worlds" aria-controls="panel-worlds" aria-selected="false" data-view="worlds">Worlds Teams</button>
-      <button role="tab" id="tab-bids" aria-controls="panel-bids" aria-selected="false" data-view="bids">Bids</button>
+      <div class="more"><button type="button" id="moreBtn" title="More sections" aria-haspopup="true" aria-expanded="false" aria-selected="false">More ▾</button>
+        <div class="more-menu" id="moreMenu" role="menu" hidden>
+          <button role="menuitem" id="tab-compare" aria-controls="panel-compare" aria-selected="false" data-view="compare">Compare</button>
+          <button role="menuitem" id="tab-seasons" aria-controls="panel-seasons" aria-selected="false" data-view="seasons">Seasons</button>
+          <button role="menuitem" id="tab-preview" aria-controls="panel-preview" aria-selected="false" data-view="preview">Past Results</button>
+          <button role="menuitem" id="tab-worlds" aria-controls="panel-worlds" aria-selected="false" data-view="worlds">Worlds Teams</button>
+          <button role="menuitem" id="tab-bids" aria-controls="panel-bids" aria-selected="false" data-view="bids">Bids</button>
+        </div></div>
     </nav>
   </div>
 </header>
@@ -270,6 +279,7 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
       </label>
     </div>
     <div id="teamDetail"></div>
+    <p class="hint" id="teamsMore"></p>
     <div class="teamlist" id="teamList"></div>
   </section>
 
@@ -278,8 +288,9 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
     <h2>Head to Head</h2>
     <p class="hint">Pick two teams. The stronger number in each row is highlighted.</p>
     <div class="controls">
-      <label for="cmpA">Team 1 <select id="cmpA"></select></label>
-      <label for="cmpB">Team 2 <select id="cmpB"></select></label>
+      <label for="cmpA">Team 1 <input type="search" id="cmpA" list="teamNames" placeholder="Type a team" autocomplete="off"></label>
+      <label for="cmpB">Team 2 <input type="search" id="cmpB" list="teamNames" placeholder="Type a team" autocomplete="off"></label>
+      <datalist id="teamNames"></datalist>
       <label for="cmpSeason">Season <select id="cmpSeason"></select></label>
     </div>
     <div id="cmpOut"></div>
@@ -319,6 +330,7 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
       </label>
     </div>
     <div class="tablewrap"><table id="bidTable"></table></div>
+    <p class="hint" id="bidsMore" style="margin:8px 0 0"></p>
     <div class="legend" style="margin-top:10px"><span><span class="bid FP">Full Paid</span> entry fees covered</span><span><span class="bid PP">Partial Paid</span> about half covered</span><span><span class="bid AL">At-Large</span> starts in semifinals, team pays</span><span><span class="bid WC">Wild Card</span> starts in the wild card round, team pays</span><span>Elsewhere on the site, a team with a bid shows <span class="bid tag FP">P</span> <span class="bid tag PP">PP</span> <span class="bid tag AL">AL</span> or <span class="bid tag WC">WC</span> next to its name.</span></div>
   </section>
 
@@ -2012,11 +2024,14 @@ function teamCard(team) {
       <div class="scores">${entered.map(ev => `<button class="chip-btn" data-ev="${ev.id}">${esc(evLabel(ev))}</button>`).join("")}</div>` : ""}
   </div>`;
 }
+let TEAMS_ALL = false, BIDS_ALL = false;
 function renderTeams() {
   const q = $("#teamSearch").value.trim().toLowerCase();
   const se = TEAM_SEASON;
   const names = Object.keys(TEAMS).filter(n => se === "all" || seasonScores(n, se).length || isOurs(n)).sort((a, b) => (stats(seasonScores(b, se)).avg ?? 0) - (stats(seasonScores(a, se)).avg ?? 0));
-  const shown = names.filter(n => n.toLowerCase().includes(q));
+  const match = names.filter(n => n.toLowerCase().includes(q));
+  const shown = q || TEAMS_ALL ? match : match.slice(0, 20);
+  $("#teamsMore").innerHTML = !q && names.length > 20 ? `${TEAMS_ALL ? "Showing all " + names.length + " teams." : "Showing the top 20 of " + names.length + " teams. Type a name above to find any team."} <button type="button" class="team-link" data-teamsall>${TEAMS_ALL ? "Show top 20" : "Show all"}</button>` : "";
   $("#teamList").innerHTML = shown.length ? shown.map(n => {
     const s = stats(seasonScores(n, se));
     const dv = [...new Set(results(n).filter(r => inSeason(r, se)).map(r => r.div).filter(Boolean))].slice(-1)[0] || "";
@@ -2966,15 +2981,20 @@ function renderBids() {
   }).join("") || '<p class="empty">None of our teams go to this championship.</p>';
   const type = $("#bidType").value, q = $("#bidSearch").value.trim().toLowerCase();
   const list = all.filter(r => (!type || r[4] === type) && (!q || (bidName(r) + " " + r[3]).toLowerCase().includes(q))).sort(sortBids);
+  const cut = !type && !q && !BIDS_ALL && list.length > 25;
   $("#bidTable").innerHTML = `<thead><tr><th>Team</th><th>Division</th><th>Bid</th></tr></thead><tbody>${
-    list.length ? list.map(r => `<tr><td>${bidTeamCell(r)}</td><td>${esc(r[3])}</td><td>${bidPill(r[4])}</td></tr>`).join("")
+    list.length ? (cut ? list.slice(0, 25) : list).map(r => `<tr><td>${bidTeamCell(r)}</td><td>${esc(r[3])}</td><td>${bidPill(r[4])}</td></tr>`).join("")
     : '<tr><td colspan="3" class="empty">No bids match.</td></tr>'}</tbody>`;
+  $("#bidsMore").innerHTML = !type && !q && list.length > 25 ? `${BIDS_ALL ? "Showing all " + list.length + " bids." : "Showing 25 of " + list.length + " bids. Search or pick a bid type to narrow it down."} <button type="button" class="team-link" data-bidsall>${BIDS_ALL ? "Show fewer" : "Show all"}</button>` : "";
 }
 
 /* ======================= VIEW SWITCHING ======================= */
 const VIEWS = ["season", "preview", "teams", "compare", "fields", "seasons", "worlds", "bids"];
 function setView(v) {
-  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  document.querySelectorAll("nav button[data-view]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
+  const inMore = !!document.querySelector(`#moreMenu [data-view="${v}"]`);
+  $("#moreBtn").setAttribute("aria-selected", String(inMore));
+  $("#moreMenu").hidden = true; $("#moreBtn").setAttribute("aria-expanded", "false");
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "panel-" + v);
   if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
 }
@@ -2995,18 +3015,22 @@ function setOur(key) {
 $("#divSelect").innerHTML = EVENTS.map(ev => `<option value="${ev.id}">${esc(evLabel(ev))}${ev.entries.some(e => e.place != null) ? " (results in)" : ""}</option>`).join("");
 const teamNames = Object.keys(TEAMS).filter(n => allScores(n).length).sort((x, y) => x.localeCompare(y));
 const opts = teamNames.map(n => `<option>${esc(n)}</option>`).join("");
-$("#cmpA").innerHTML = opts; $("#cmpB").innerHTML = opts;
+$("#teamNames").innerHTML = opts;
 const seasonOpts = `<option value="all">All seasons</option>` + SEASONS.map(x => `<option value="${x}">${x}</option>`).join("");
 $("#teamSeason").innerHTML = seasonOpts; $("#cmpSeason").innerHTML = seasonOpts;
 $("#teamSeason").addEventListener("change", e => { TEAM_SEASON = e.target.value; renderTeams(); });
 $("#cmpSeason").addEventListener("change", e => { CMP_SEASON = e.target.value; renderCompare(); });
 
-document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+document.querySelectorAll("nav button[data-view]").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+$("#moreBtn").addEventListener("click", e => { e.stopPropagation(); const m = $("#moreMenu"); m.hidden = !m.hidden; $("#moreBtn").setAttribute("aria-expanded", String(!m.hidden)); });
+document.addEventListener("click", e => { if (!e.target.closest(".more")) { $("#moreMenu").hidden = true; $("#moreBtn").setAttribute("aria-expanded", "false"); } });
 $("#divSelect").addEventListener("change", renderPreview);
 $("#modeSelect").addEventListener("change", e => { RANK_MODE = e.target.value; renderPreview(); });
 $("#teamSearch").addEventListener("input", renderTeams);
 $("#cmpA").addEventListener("change", renderCompare);
+$("#cmpA").addEventListener("input", () => { if (TEAMS[$("#cmpA").value]) renderCompare(); });
 $("#cmpB").addEventListener("change", renderCompare);
+$("#cmpB").addEventListener("input", () => { if (TEAMS[$("#cmpB").value]) renderCompare(); });
 $("#bidType").addEventListener("change", renderBids);
 $("#bidSearch").addEventListener("input", renderBids);
 document.addEventListener("click", e => {
@@ -3018,6 +3042,8 @@ document.addEventListener("click", e => {
   const be = e.target.closest("[data-bidev]"); if (be) { SEL_BIDEV = be.dataset.bidev; renderBids(); return; }
   const ra = e.target.closest("[data-rosterall]"); if (ra) { ROSTER_ALL = !ROSTER_ALL; renderSeason(); return; }
   const gv = e.target.closest("[data-goview]"); if (gv) { setView(gv.dataset.goview); window.scrollTo(0, 0); return; }
+  const ta = e.target.closest("[data-teamsall]"); if (ta) { TEAMS_ALL = !TEAMS_ALL; renderTeams(); return; }
+  const ba = e.target.closest("[data-bidsall]"); if (ba) { BIDS_ALL = !BIDS_ALL; renderBids(); return; }
   const t = e.target.closest(".team-link"); if (t) { showTeam(t.dataset.team); return; }
   const c = e.target.closest(".chip-btn"); if (c) { $("#divSelect").value = c.dataset.ev; renderPreview(); setView("preview"); }
 });
