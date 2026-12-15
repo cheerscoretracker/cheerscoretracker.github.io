@@ -2172,7 +2172,20 @@ function renderSeasons() {
 /* ======================= MATCHUPS ======================= */
 // Fields from posted performance orders: { comp: <SCHEDULE name>, div: <division code>, teams: [team names] }
 const FIELDS27 = [
+  // Spirit Cheer Grand Nationals entry list (Spirit doesn't split by size; label = division as Spirit lists it)
+  { comp: "Spirit Cheer", div: "L5SS", label: "L5 Senior", teams: ["Star Athletics Phoenix", "NFINITE All Stars Code Black"] },
+  { comp: "Spirit Cheer", div: "L4SM", label: "L4 Senior", teams: ["Star Athletics Onyx", "Power Athletics - Maryland Senior Black", "Woodlands Elite - Albany Venom"] },
+  { comp: "Spirit Cheer", div: "L4JS", label: "L4 Junior", teams: ["Star Athletics Aura"] },
+  { comp: "Spirit Cheer", div: "L42SCM", label: "L4.2 Senior Coed", teams: ["Star Athletics Platinum", "East Celebrity Elite - CT Debut"] },
+  { comp: "Spirit Cheer", div: "L3JM", label: "L3 Junior", teams: ["Star Athletics Gold", "Central Jersey All Stars Bombsquad", "Power Athletics - Maryland Fusion"] },
+  { comp: "Spirit Cheer", div: "L2JFS", label: "L2 Junior", teams: ["Star Athletics Storm", "Central Jersey All Stars Crossfire", "NFINITE All Stars Revival"] },
+  { comp: "Spirit Cheer", div: "L1JS", label: "L1 Junior", teams: ["Star Athletics Chrome", "Central Jersey All Stars Jr. Ammo", "NFINITE All Stars ICE"] },
+  { comp: "Spirit Cheer", div: "L3YFS", label: "L3 Youth", teams: ["Star Athletics Spark"] },
+  { comp: "Spirit Cheer", div: "L2YS", label: "L2 Youth", teams: ["Star Athletics Glow", "East Celebrity Elite - CT Premier", "Power Athletics - Maryland Velocity"] },
+  { comp: "Spirit Cheer", div: "L1YM", label: "L1 Youth", teams: ["Star Athletics Youth Black", "Central Jersey All Stars Young Gunz"] },
+  { comp: "Spirit Cheer", div: "L1MS", label: "L1 Mini", teams: ["Star Athletics Mini Elite Neon", "Power Athletics - Maryland Power Puff Girls", "East Celebrity Elite - CT Paparazzi"] }
 ];
+FIELDS27.forEach(f => f.teams.forEach(t => { TEAMS[t] = TEAMS[t] || { results: [] }; }));
 const DIVCODE = Object.fromEntries(Object.entries(DIVS).map(([k, v]) => [v, k]));
 let SEL_COMP = null;
 function renderFields() {
@@ -2195,8 +2208,8 @@ function renderFields() {
       .sort((a, b) => (b.s.avg ?? -1) - (a.s.avg ?? -1) || (b.l.avg ?? -1) - (a.l.avg ?? -1));
     const mine = rows.findIndex(x => x.t === o.team);
     return `<div class="card" style="margin-bottom:10px">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3 style="margin:0">${label} <span class="hint" style="margin:0">${esc(o.div)}</span></h3>
-      <span class="pill accent">${mine >= 0 && rows[mine].s.avg != null ? "Ranked " + ordinal(mine + 1) + " of " + rows.length : rows.length + " teams"}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3 style="margin:0">${label} <span class="hint" style="margin:0">${esc(f.label ? f.label + " (as listed)" : o.div)}</span></h3>
+      <span class="pill accent">${mine >= 0 && rows[mine].s.avg != null ? "Ranked " + ordinal(mine + 1) + " of " + rows.length : rows.length === 1 ? "Only team entered" : rows.length + " teams"}</span></div>
       <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>#</th><th>Team</th><th class="num">2026–27 avg</th><th class="num">Best</th><th class="num">Comps</th><th class="num">Last season avg</th></tr></thead><tbody>
       ${rows.map((x, i) => `<tr class="${x.t === o.team ? "mine" : ""}"><td class="rank">${x.s.avg != null ? i + 1 : "–"}</td><td><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button>${bidTag(x.t)}</td><td class="num"><b>${fmt(x.s.avg)}</b></td><td class="num">${fmt(x.s.best)}</td><td class="num">${x.s.n || "—"}</td><td class="num">${fmt(x.l.avg)}</td></tr>`).join("")}
       </tbody></table></div></div>`;
