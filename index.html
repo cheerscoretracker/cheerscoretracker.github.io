@@ -1950,10 +1950,20 @@ function renderSeason() {
       <div>
         <h3>${esc(c.name)}</h3>
         <div style="color:var(--muted)">${esc(c.city)} ${i === nextIdx ? '<span class="status live">Next up</span>' : '<span class="status">Upcoming</span>'}</div>
-        ${i === nextIdx ? block : `<details class="fold"><summary>Last season's results here</summary>${block}</details>`}
+        ${fieldBlock(c, o)}
+        ${i === nextIdx && !FIELDS27.some(x => x.comp === c.name && x.div === DIVCODE[o.div]) ? block : `<details class="fold"><summary>Last season's results here</summary>${block}</details>`}
       </div>
     </div>`;
   }).join("") + eosCard(o, d, mon);
+}
+function fieldBlock(c, o) {
+  const f = FIELDS27.find(x => x.comp === c.name && x.div === DIVCODE[o.div]);
+  if (!f) return "";
+  const rows = f.teams.map(t => ({ t, s: stats(results(t).filter(r => r.season === S27).map(r => r.score)), l: stats(results(t).filter(r => r.season === S26).map(r => r.score)) }))
+    .sort((a, b) => (b.s.avg ?? -1) - (a.s.avg ?? -1) || (b.l.avg ?? -1) - (a.l.avg ?? -1));
+  const others = rows.length - 1;
+  return `<p style="margin:8px 0 0;font-weight:700">This season's field: ${esc(f.label || o.div)} (${others ? others + " other team" + (others === 1 ? "" : "s") : "only team entered"})</p>
+    <ul>${rows.map(x => `<li><button class="team-link" data-team="${esc(x.t)}">${esc(x.t)}</button>${isOurs(x.t) ? ' <span class="pill accent">Ours</span>' : ""} · ${x.s.avg != null ? "this season " + fmt(x.s.avg) : "no scores yet this season"}${x.l.avg != null ? ` <span class="hint">(last season ${fmt(x.l.avg)})</span>` : ""}</li>`).join("")}</ul>`;
 }
 function eosCard(o, d, mon) {
   const e = EOS[o.eos]; if (!e) return "";
