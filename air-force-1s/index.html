@@ -402,6 +402,7 @@ document.getElementById("field").innerHTML = `<thead><tr><th>#</th><th>Team</th>
     <td class="num">${r.a === topAvg ? `<span class="best">${fmt(r.a)}</span>` : fmt(r.a)}</td>
     <td class="num">${r.n}</td></tr>`).join("") + "</tbody>";
 
+if (!Object.keys(BIDS).length) document.querySelector(".bidkey").hidden = true;
 const fieldT = document.getElementById("field"), moreBtn = document.getElementById("fieldMore");
 const ourRank = rows.findIndex(r => r.team === OURS) + 1;
 function setMore(open) {
