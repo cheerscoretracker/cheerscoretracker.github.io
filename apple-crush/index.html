@@ -201,6 +201,7 @@ html.unlocked #gate { display: none; }
 .stat small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 small.muted, .muted { color: var(--muted); }
 .fb ol { margin: 0; padding-left: 20px; }
+table.collapsed tr.extra { display: none; }
 .fb li { margin-bottom: 4px; }
 </style>
 </head>
@@ -249,6 +250,7 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
     <h3>Your division this season</h3>
     <p class="hint" style="margin-bottom:8px">L2 Youth Flex D2 teams with scores so far in 2026–27, ranked by season average. "Faced you" means they've been in your division at a competition.</p>
     <div class="tablewrap" style="border:0"><table id="field"></table></div>
+    <button type="button" class="chip-btn" id="fieldMore" style="margin-top:10px" aria-expanded="false"></button>
     <p class="hint" style="margin:8px 0 0;font-size:13px">Medium or Small shows when an event split the division by size. Youth Summit bids won so far are shown next to the name (PP Partial Paid, AL At-Large, WC Wild Card).</p>
   </section>
 
@@ -379,12 +381,22 @@ const rows = Object.entries(byTeam).map(([team, rs]) => {
   return { team, a, n: rs.length, latest, faced, sizes };
 }).sort((x, y) => y.a - x.a);
 const topAvg = rows[0].a;
+const TOP_N = 5;
 document.getElementById("field").innerHTML = `<thead><tr><th>#</th><th>Team</th><th class="num">Avg</th><th class="num">Comps</th></tr></thead><tbody>` +
-  rows.map((r, i) => `<tr class="${r.team === OURS ? "mine" : ""}${i === 0 ? " top1" : ""}">
+  rows.map((r, i) => `<tr class="${r.team === OURS ? "mine" : ""}${i === 0 ? " top1" : ""}${i >= TOP_N ? " extra" : ""}">
     <td class="rank">${i + 1}</td>
     <td><b>${esc(r.team)}</b>${bidPill(BIDS[r.team])}${r.faced ? ' <span class="pill accent">Faced you</span>' : ""}<br><small class="muted">Latest: ${ordinal(r.latest[3])} · ${fmt(r.latest[4])} · ${esc(r.latest[2])}, ${short(r.latest[1])}${r.sizes ? " · " + esc(r.sizes) : ""}</small></td>
     <td class="num">${r.a === topAvg ? `<span class="best">${fmt(r.a)}</span>` : fmt(r.a)}</td>
     <td class="num">${r.n}</td></tr>`).join("") + "</tbody>";
+
+const fieldT = document.getElementById("field"), moreBtn = document.getElementById("fieldMore");
+const ourRank = rows.findIndex(r => r.team === OURS) + 1;
+function setMore(open) {
+  fieldT.classList.toggle("collapsed", !open);
+  moreBtn.setAttribute("aria-expanded", open);
+  moreBtn.textContent = open ? "Show top " + TOP_N + " only ▴" : "Show all " + rows.length + " teams" + (ourRank > TOP_N ? " (Apple Crush is #" + ourRank + ")" : "") + " ▾";
+}
+if (rows.length > TOP_N) { setMore(false); moreBtn.addEventListener("click", () => setMore(fieldT.classList.contains("collapsed"))); } else moreBtn.hidden = true;
 
 /* ======================= SCHEDULE ======================= */
 let marked = false;
