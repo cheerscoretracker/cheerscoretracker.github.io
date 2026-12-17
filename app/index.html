@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Cheer Score Tracker · Sign in</title>
+<title>Cheer Score Tracker</title>
 <meta name="theme-color" content="#1b1a33">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
@@ -44,6 +44,20 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 .msg { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 15px; }
 .msg.err { background: #fde8e6; color: var(--bad); }
 .msg.ok { background: #e3f4ec; color: var(--good); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.list li b { display: block; }
+.list li small { color: var(--muted); font-size: 14px; }
+.list .empty { color: var(--muted); border: 0; padding: 4px 0 0; }
+.pick { margin-top: 8px; }
+.pick li { padding: 0; }
+.pick li button { flex: 1; text-align: left; background: none; border: 0; padding: 12px 4px; font: inherit; color: var(--ink); cursor: pointer; }
+.pick li button:hover { background: var(--accent-soft); }
+.pick li button[disabled] { color: var(--muted); cursor: default; background: none; }
+.rm { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font: 600 14px var(--font-body); color: var(--muted); cursor: pointer; }
+.link { background: none; border: 0; padding: 12px 0 0; font: 600 15px var(--font-body); color: var(--accent); cursor: pointer; display: block; }
+.link.inline { display: inline; padding: 0; }
+.acct { text-align: center; color: var(--muted); font-size: 14px; margin: 18px 0 0; }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -77,12 +91,46 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     </form>
   </section>
 
-  <section class="card" id="home" hidden>
-    <h2>You're in<span id="hello"></span></h2>
-    <p class="hint">Signed in as <b id="who"></b>.</p>
-    <p style="margin:0 0 4px">Your account is set up. Picking your teams is the next piece being built, and it will show up right here.</p>
-    <button class="go plain" id="out" type="button">Log out</button>
-  </section>
+  <div id="home" hidden>
+    <section class="card">
+      <h2>My teams</h2>
+      <p class="hint" id="teamsHint">Pick the teams you want to follow. You can have up to 3.</p>
+      <ul class="list" id="myTeams"></ul>
+      <button class="go" id="addOpen" type="button">Add a team</button>
+    </section>
+
+    <section class="card" id="picker" hidden style="margin-top:14px">
+      <div id="stepGym">
+        <h2>Find your gym</h2>
+        <label for="gymQ">Gym name</label>
+        <input id="gymQ" autocomplete="off" placeholder="Start typing, like RAMS">
+        <ul class="list pick" id="gymList"></ul>
+        <button class="link" id="gymNewOpen" type="button">My gym isn't listed</button>
+        <form id="gymNew" hidden novalidate>
+          <label for="gymName">Gym name</label><input id="gymName" maxlength="80">
+          <label for="gymCity">City</label><input id="gymCity" maxlength="60">
+          <label for="gymState">State</label><input id="gymState" maxlength="2" placeholder="NJ" style="max-width:90px;text-transform:uppercase">
+          <button class="go" type="submit">Add my gym</button>
+        </form>
+      </div>
+      <div id="stepTeam" hidden>
+        <h2 id="gymTitle"></h2>
+        <p class="hint">Tap your team.</p>
+        <ul class="list pick" id="teamList"></ul>
+        <button class="link" id="teamNewOpen" type="button">My team isn't listed</button>
+        <form id="teamNew" hidden novalidate>
+          <label for="teamName">Team name</label><input id="teamName" maxlength="60" placeholder="Ignite">
+          <label for="teamDiv">Level and division</label><input id="teamDiv" maxlength="60" placeholder="L3 Junior D2">
+          <button class="go" type="submit">Add my team</button>
+        </form>
+        <button class="link" id="gymBack" type="button">← Pick a different gym</button>
+      </div>
+      <p class="msg" id="pmsg" role="status" hidden></p>
+      <button class="go plain" id="addClose" type="button">Cancel</button>
+    </section>
+
+    <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span> · <button class="link inline" id="out" type="button">Log out</button></p>
+  </div>
 
   <footer>© 2026 Heather Natoli · Cheer Score Tracker</footer>
 </main>
@@ -115,13 +163,111 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (/fetch|network/i.test(t)) return "Can't connect right now. Check your signal and try again.";
     return t || "Something went wrong. Try again.";
   }
-  function render(session) {
-    if (!session) { show("auth"); return; }
-    var u = session.user, n = (u.user_metadata && u.user_metadata.display_name) || "";
-    $("hello").textContent = n ? ", " + n : "";
-    $("who").textContent = u.email;
-    show("home");
+  var SEASON = "2026-27", mine = [], gym = null, uid = null, admin = false, qTimer = null;
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function psay(text, kind) { var m = $("pmsg"); m.textContent = text; m.className = "msg " + (kind || "err"); m.hidden = !text; }
+  function dbErr(e) {
+    var t = (e && e.message) || "";
+    if (/up to 3 teams/i.test(t)) return "You can follow up to 3 teams. Remove one first.";
+    if (e && e.code === "23505") return "That one is already on the list. Search for it instead.";
+    if (/fetch|network/i.test(t)) return "Can't connect right now. Check your signal and try again.";
+    return "That didn't save. Try again.";
   }
+  function render(session) {
+    if (!session) { uid = null; show("auth"); return; }
+    if (uid === session.user.id) return;
+    uid = session.user.id;
+    $("who").textContent = session.user.email;
+    show("home"); closePicker();
+    db.from("profiles").select("is_admin").eq("id", uid).maybeSingle().then(function (r) {
+      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin;
+    });
+    loadMine();
+  }
+  function loadMine() {
+    return db.from("user_teams").select("team_id, teams(id, name, division, gyms(name))").order("created_at").then(function (r) {
+      if (r.error) { $("myTeams").innerHTML = '<li class="empty">Couldn\'t load your teams. Pull down to refresh.</li>'; return; }
+      mine = (r.data || []).filter(function (x) { return x.teams; });
+      drawMine();
+    });
+  }
+  function drawMine() {
+    var full = mine.length >= 3 && !admin;
+    $("myTeams").innerHTML = mine.length ? mine.map(function (x) {
+      var t = x.teams;
+      return '<li><span><b>' + esc(t.name) + '</b><small>' + esc(t.gyms ? t.gyms.name : "") + (t.division ? " · " + esc(t.division) : "") + '</small></span>' +
+        '<button class="rm" type="button" data-rm="' + t.id + '" aria-label="Remove ' + esc(t.name) + '">Remove</button></li>';
+    }).join("") : '<li class="empty">No teams yet.</li>';
+    $("addOpen").hidden = full || !$("picker").hidden;
+    $("teamsHint").textContent = full ? "You're following 3 teams. Remove one to add another." : "Pick the teams you want to follow. You can have up to 3.";
+  }
+  function closePicker() { $("picker").hidden = true; psay(""); drawMine(); }
+  function openPicker() {
+    $("picker").hidden = false; $("addOpen").hidden = true; gym = null;
+    $("stepGym").hidden = false; $("stepTeam").hidden = true; $("gymNew").hidden = true; $("teamNew").hidden = true;
+    $("gymQ").value = ""; psay(""); searchGyms(""); $("gymQ").focus();
+  }
+  function searchGyms(q) {
+    var req = db.from("gyms").select("id, name, city, state").order("name").limit(25);
+    if (q) req = req.ilike("name", "%" + q.replace(/[%_\\]/g, "") + "%");
+    req.then(function (r) {
+      if ($("gymQ").value.trim() !== q) return;
+      var rows = r.data || [];
+      $("gymList").innerHTML = rows.length ? rows.map(function (g) {
+        var where = [g.city, g.state].filter(Boolean).join(", ");
+        return '<li><button type="button" data-gym="' + g.id + '" data-name="' + esc(g.name) + '"><b>' + esc(g.name) + '</b>' + (where ? '<small>' + esc(where) + '</small>' : '') + '</button></li>';
+      }).join("") : '<li class="empty">No gym by that name yet. Add it below.</li>';
+    });
+  }
+  function pickGym(id, name) {
+    gym = { id: id, name: name }; psay("");
+    $("stepGym").hidden = true; $("stepTeam").hidden = false; $("teamNew").hidden = true;
+    $("gymTitle").textContent = name; $("teamList").innerHTML = '<li class="empty">Loading…</li>';
+    db.from("teams").select("id, name, division").eq("gym_id", id).eq("season", SEASON).order("name").then(function (r) {
+      var rows = r.data || [], have = {}; mine.forEach(function (x) { have[x.team_id] = 1; });
+      $("teamList").innerHTML = rows.length ? rows.map(function (t) {
+        return '<li><button type="button" data-team="' + t.id + '"' + (have[t.id] ? " disabled" : "") + '><b>' + esc(t.name) + '</b><small>' + esc(t.division || "") + (have[t.id] ? " · already on your list" : "") + '</small></button></li>';
+      }).join("") : '<li class="empty">No teams listed for this gym yet. Add yours below.</li>';
+    });
+  }
+  function follow(teamId) {
+    psay("");
+    return db.from("user_teams").insert({ team_id: teamId }).then(function (r) {
+      if (r.error) { psay(dbErr(r.error)); return; }
+      return loadMine().then(closePicker);
+    });
+  }
+
+  $("addOpen").onclick = openPicker;
+  $("addClose").onclick = closePicker;
+  $("gymBack").onclick = openPicker;
+  $("gymQ").addEventListener("input", function () { clearTimeout(qTimer); var q = this.value.trim(); qTimer = setTimeout(function () { searchGyms(q); }, 200); });
+  $("gymList").addEventListener("click", function (e) { var b = e.target.closest("[data-gym]"); if (b) pickGym(+b.dataset.gym, b.dataset.name); });
+  $("teamList").addEventListener("click", function (e) { var b = e.target.closest("[data-team]"); if (b && !b.disabled) follow(+b.dataset.team); });
+  $("myTeams").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rm]"); if (!b) return;
+    b.disabled = true;
+    db.from("user_teams").delete().eq("team_id", +b.dataset.rm).eq("user_id", uid).then(function () { loadMine(); });
+  });
+  $("gymNewOpen").onclick = function () { $("gymNew").hidden = false; $("gymName").value = $("gymQ").value.trim(); $("gymName").focus(); };
+  $("teamNewOpen").onclick = function () { $("teamNew").hidden = false; $("teamName").focus(); };
+  $("gymNew").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("gymName").value.trim().replace(/\s+/g, " "); if (name.length < 2) { psay("Enter your gym's name."); return; }
+    db.from("gyms").insert({ name: name, city: $("gymCity").value.trim() || null, state: $("gymState").value.trim().toUpperCase() || null }).select("id, name").single().then(function (r) {
+      if (r.error) { psay(dbErr(r.error)); return; }
+      pickGym(r.data.id, r.data.name);
+    });
+  });
+  $("teamNew").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("teamName").value.trim().replace(/\s+/g, " "); if (!name) { psay("Enter your team's name."); return; }
+    db.from("teams").insert({ gym_id: gym.id, name: name, division: $("teamDiv").value.trim() || null, season: SEASON }).select("id").single().then(function (r) {
+      if (r.error) { psay(dbErr(r.error)); return; }
+      $("teamName").value = ""; $("teamDiv").value = "";
+      follow(r.data.id);
+    });
+  });
 
   $("tabIn").onclick = function () { setMode("in"); };
   $("tabUp").onclick = function () { setMode("up"); };
