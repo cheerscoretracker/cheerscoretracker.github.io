@@ -330,7 +330,8 @@ const R27 = [
   ["Cheer Athletics - Frisco Rebellion", "2026-12-06", "Spirit Celebration Christmas Grand Nationals", 4, 77.0797, "no size"],
   ["Cheer Athletics - Frisco Rebellion", "2026-12-13", "America's Best Grand Nationals", 1, 85.5145, "no size"]
 ];
-const BIDS = {};
+// Worlds 2027 bids won so far in this division (Cheer Theory bid list, Dec 17)
+const BIDS = { "Woodlands Elite - Katy G6": "FP", "ATA Quantum": "AL", "All-Star Revolution Justice": "AL", "Prodigy All Stars Twilight": "AL" };
 const BID_NAMES = { FP: "Full Paid", PP: "Partial Paid", AL: "At-Large", WC: "Wild Card" };
 
 // Team's own history: [season, date, competition, place, score, division]
@@ -368,10 +369,12 @@ const SCHEDULE = [
     last: "Last season Genesis was 8th here with 92.00.",
     field: ["Last year's top 3: Top Gun All Stars - Orlando Angels 96.76 · Woodlands Elite - Katy G6 96.25 · ATA Quantum 96.07", "10 coed teams on file. 5th–7th scored 92.2 to 94.4."] },
   { name: "The Cheerleading Worlds", short: "Worlds", city: "Orlando, FL", start: null, lastDates: "late April 2026", eos: true,
-    last: "End of the season.", field: [] }
+    last: "Genesis doesn't have a 2027 Worlds bid on file yet.",
+    field: ["7 Worlds bids given out so far in this division: Woodlands Elite - Katy G6 (Full Paid), plus At-Large bids for ATA Quantum, All-Star Revolution Justice, Prodigy All Stars Twilight, Cheer Sport Sharks Sixgill Sharks, Beach Cheer Athletics ShockWave and Rock Cheer Company Rockettes.",
+            "Bids are handed out at bid events through the spring, so there's still time."] }
 ];
 const CFG = { city: "Mesa, AZ", divText: "L6 International U18 Non-Tumbling Coed", shortName: "Genesis", eosName: "Worlds",
-  bidText: "Headed there", bidNote: "bid type not on file", bestLabel: r => "Phoenix Challenge, " + ordinal(r[3]) };
+  bidText: "No bid yet", bidNote: "none on file as of Dec 17", bestLabel: r => "Phoenix Challenge, " + ordinal(r[3]) };
 /* ======================= HELPERS ======================= */
 (function () { const e = new Date(CST_EXPIRES); const el = document.getElementById("endsAt");
   if (el) el.textContent = "Preview ends " + e.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ".";
