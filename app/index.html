@@ -416,7 +416,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var divReq = t.division
         ? fetchAll(function () { return db.from("results").select("team_id, score, teams(name, gyms(name))").eq("division", t.division).eq("status", "approved").order("id"); }).then(function (rows) { return { data: rows }; }, function () { return { data: [] }; })
         : Promise.resolve({ data: [] });
-      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); });
+      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); loadMatchups(id, t.division, mineRes); });
     });
   }
   function drawTeam(id, evs, mineRes, field) {
@@ -450,6 +450,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       }
       else if (past) h += '<p class="hint" style="margin:0">No score on file for this one yet.</p>';
       if (rm) h += '<p style="margin:4px 0 0">' + rm + '</p>';
+      if (!mr && !past) h += '<div class="mu" data-mu="' + ev.id + '"></div>';
       return h + '</div>';
     }).join("");
   }
@@ -477,6 +478,53 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       (meAt < 0 ? '<p class="small">Your team has no scores yet, so it isn\'t ranked.</p>' : "") + "</div>";
   }
   $("tvDiv").addEventListener("click", function (e) { if (e.target.id === "divMore" && divLast) { divAll = !divAll; drawDiv.apply(null, divLast); } });
+  /* ---------- Matchups: who else in your division is going ---------- */
+  function loadMatchups(id, division, mineRes) {
+    var boxes = [].slice.call($("tvBody").querySelectorAll("[data-mu]"));
+    if (!boxes.length || !division) return;
+    var evIds = boxes.map(function (b) { return +b.dataset.mu; });
+    inChunks(evIds, 50, function (part) {
+      return fetchAll(function () { return db.from("team_events").select("event_id, tentative, teams(id, name, division, gyms(name))").in("event_id", part).order("event_id"); }).then(function (rows) { return { data: rows }; });
+    }).then(function (rows) {
+      var byEv = {}, tids = {};
+      rows.forEach(function (r) {
+        var t = r.teams; if (!t || t.id === id || t.division !== division) return;
+        (byEv[r.event_id] = byEv[r.event_id] || []).push({ t: t, tentative: r.tentative }); tids[t.id] = 1;
+      });
+      var ids = Object.keys(tids).map(Number);
+      var resReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
+        return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score").in("team_id", part).eq("status", "approved").order("id"); }).then(function (r) { return { data: r }; });
+      }) : Promise.resolve([]);
+      return Promise.all([resReq, loadBids()]).then(function (r2) {
+        var res = r2[0], stats = {}, mineByEv = {};
+        res.forEach(function (r) {
+          if (r.team_id === id) { mineByEv[r.event_id] = r; return; }
+          var st = stats[r.team_id] || (stats[r.team_id] = { n: 0, sum: 0, best: 0, rows: [] });
+          st.rows.push(r);
+          if (r.score != null) { st.n++; st.sum += Number(r.score); st.best = Math.max(st.best, Number(r.score)); }
+        });
+        boxes.forEach(function (box) {
+          var list = (byEv[+box.dataset.mu] || []).map(function (x) {
+            var st = stats[x.t.id] || { n: 0, sum: 0, best: 0, rows: [] }, w = 0, l = 0;
+            st.rows.forEach(function (r) { var m = mineByEv[r.event_id]; if (m && m.place && r.place) { if (m.place < r.place) w++; else if (m.place > r.place) l++; } });
+            return { x: x, avg: st.n ? st.sum / st.n : null, n: st.n, best: st.best, w: w, l: l };
+          });
+          list.sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); });
+          if (!list.length) {
+            box.innerHTML = '<p class="small" style="margin:6px 0 0">No other ' + esc(division) + ' teams have added this comp yet. This fills in as more parents add their schedules.</p>';
+            return;
+          }
+          box.innerHTML = '<p class="small" style="margin:8px 0 4px"><b>Who you\'ll face</b> · ' + list.length + ' team' + (list.length === 1 ? "" : "s") + ' so far</p>' +
+            '<table class="field"><tr><td></td><td class="small">Team</td><td class="small">Avg (best)</td></tr>' + list.map(function (m, i) {
+              var t = m.x.t, h2h = (m.w || m.l) ? '<br><small>Head to head: you ' + m.w + "–" + m.l + "</small>" : "";
+              return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + h2h + "</td><td>" +
+                (m.avg == null ? "—" : fmt(m.avg) + "<br><small>(" + fmt(m.best) + ")</small>") + "</td></tr>";
+            }).join("") + "</table>";
+        });
+      });
+    }).catch(function () { boxes.forEach(function (b) { b.innerHTML = ""; }); });
+  }
+
   $("tvBack").onclick = function () { closeTeam(); drawMine(); };
   $("myTeams").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openTeam(+b.dataset.open); });
 
