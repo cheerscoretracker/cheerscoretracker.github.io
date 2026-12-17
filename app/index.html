@@ -162,6 +162,18 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="msg ok" id="impMsg" role="status" hidden></p>
     </section>
 
+    <section class="card" id="mergeCard" hidden style="margin-top:14px">
+      <h2>Admin: fix duplicate teams</h2>
+      <p class="hint">When the same team got added twice, merge them. Scores, schedules and parents who follow it all move to one team.</p>
+      <button class="go" id="dupFind" type="button">Find likely duplicates</button>
+      <ul class="list" id="dupList"></ul>
+      <label for="mergeQ" style="margin-top:18px">Or search for a team by name</label>
+      <input id="mergeQ" autocomplete="off" placeholder="Like Sassycats">
+      <ul class="list" id="mergeList"></ul>
+      <p class="small" id="mergeHelp" hidden>Tap <b>Keep</b> on the right one, then <b>Merge in</b> on each extra.</p>
+      <p class="msg ok" id="mergeMsg" role="status" hidden></p>
+    </section>
+
     <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span> · <button class="link inline" id="out" type="button">Log out</button></p>
   </div>
 
@@ -213,7 +225,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("who").textContent = session.user.email;
     show("home"); closeTeam(); closePicker();
     db.from("profiles").select("is_admin").eq("id", uid).maybeSingle().then(function (r) {
-      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; drawMine();
+      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; $("mergeCard").hidden = !admin; drawMine();
     });
     loadMine();
   }
@@ -457,6 +469,64 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).catch(function (e) { isay("That file didn't load: " + ((e && e.message) || "unknown problem") + ". Nothing else was changed after that point.", "err"); })
       .finally(function () { btn.disabled = false; });
   };
+
+  /* ---------- Admin: merge duplicate teams ---------- */
+  var keepId = null, mTimer = null;
+  function msay(t, kind) { var m = $("mergeMsg"); m.textContent = t; m.className = "msg " + (kind || "ok"); m.hidden = !t; }
+  function merge(keep, drop, label) {
+    msay("Merging…");
+    return db.rpc("merge_teams", { keep_id: keep, drop_id: drop }).then(function (r) {
+      if (r.error) { msay(/function|does not exist|schema cache/i.test(r.error.message) ? "The merge tool isn't set up in the database yet. Run the setup part 2 SQL first." : "That didn't merge: " + r.error.message, "err"); return false; }
+      msay("Merged " + (label || "the teams") + "."); loadMine(); return true;
+    });
+  }
+  $("dupFind").onclick = function () {
+    $("dupList").innerHTML = '<li class="empty">Looking…</li>';
+    db.rpc("duplicate_teams").then(function (r) {
+      if (r.error) { $("dupList").innerHTML = ""; msay(/function|does not exist|schema cache/i.test(r.error.message) ? "The merge tool isn't set up in the database yet. Run the setup part 2 SQL first." : r.error.message, "err"); return; }
+      var rows = r.data || [];
+      $("dupList").innerHTML = rows.length ? rows.map(function (d) {
+        return '<li><span><b>' + esc(d.label) + '</b><small>' + d.keep_scores + " + " + d.drop_scores + ' scores</small></span><button class="rm" type="button" data-k="' + d.keep_id + '" data-d="' + d.drop_id + '" data-l="' + esc(d.label) + '">Merge</button></li>';
+      }).join("") + (rows.length > 1 ? '<li><button class="go" type="button" id="dupAll" style="margin-top:6px">Merge all ' + rows.length + '</button></li>' : "") : '<li class="empty">No likely duplicates found.</li>';
+    });
+  };
+  $("dupList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-k]");
+    if (b) { b.disabled = true; merge(+b.dataset.k, +b.dataset.d, b.dataset.l).then(function (ok) { if (ok) b.closest("li").remove(); else b.disabled = false; }); return; }
+    if (e.target.id === "dupAll") {
+      var btns = [].slice.call($("dupList").querySelectorAll("[data-k]")), done = 0;
+      e.target.disabled = true;
+      btns.reduce(function (p, x) { return p.then(function (go) { if (go === false) return false; return merge(+x.dataset.k, +x.dataset.d, x.dataset.l).then(function (ok) { if (ok) { done++; x.closest("li").remove(); } return ok; }); }); }, Promise.resolve(true))
+        .then(function () { msay("Merged " + done + " duplicate" + (done === 1 ? "" : "s") + "."); e.target.closest("li").remove(); });
+    }
+  });
+  function searchMerge(q) {
+    if (q.length < 2) { $("mergeList").innerHTML = ""; $("mergeHelp").hidden = true; return; }
+    db.from("teams").select("id, name, division, gyms(name)").ilike("name", "%" + q.replace(/[%_\\]/g, "") + "%").eq("season", SEASON).order("name").limit(40).then(function (r) {
+      if ($("mergeQ").value.trim() !== q) return;
+      var rows = r.data || []; keepId = null;
+      $("mergeHelp").hidden = rows.length < 2;
+      $("mergeList").innerHTML = rows.length ? rows.map(function (t) {
+        return '<li data-row="' + t.id + '"><span><b>' + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + '</b><small>' + esc(t.division || "") + '</small></span><button class="rm" type="button" data-keep="' + t.id + '">Keep</button></li>';
+      }).join("") : '<li class="empty">No teams by that name.</li>';
+    });
+  }
+  $("mergeQ").addEventListener("input", function () { clearTimeout(mTimer); var q = this.value.trim(); mTimer = setTimeout(function () { searchMerge(q); }, 250); });
+  $("mergeList").addEventListener("click", function (e) {
+    var k = e.target.closest("[data-keep]"), m = e.target.closest("[data-mergein]");
+    if (k) {
+      keepId = +k.dataset.keep;
+      [].forEach.call($("mergeList").querySelectorAll("[data-keep],[data-mergein]"), function (b) {
+        var id = +(b.dataset.keep || b.dataset.mergein);
+        if (id === keepId) { b.outerHTML = '<span class="tag done">Keeping</span>'; }
+        else { b.removeAttribute("data-keep"); b.setAttribute("data-mergein", id); b.textContent = "Merge in"; }
+      });
+    } else if (m && keepId) {
+      m.disabled = true;
+      var label = m.closest("li").querySelector("b").textContent;
+      merge(keepId, +m.dataset.mergein, label).then(function (ok) { if (ok) m.closest("li").remove(); else m.disabled = false; });
+    }
+  });
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
