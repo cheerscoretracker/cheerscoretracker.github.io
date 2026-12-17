@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<script>
+var CST_KEY = "a51cb32839b44e8ad662c38b6184035f11f1d6cfe173aa254fc7cda8e3d0c571";
+var CST_STORE = "cst-ok-diamond-r3";
+if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("embed");
+var CST_EXPIRES = "2026-12-17T23:30:00-05:00";
+var CST_ENDED = Date.now() > new Date(CST_EXPIRES).getTime();
+if (CST_ENDED) document.documentElement.classList.add("ended");
+else try { if (localStorage.getItem(CST_STORE) === CST_KEY) document.documentElement.classList.add("unlocked"); } catch (e) {}
+</script>
+<title>Cheer Score Tracker · R3venge</title>
+<meta name="theme-color" content="#1b1a33">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect width="64" height="64" rx="14" fill="#1b1a33"/%3E%3Cpath d="M32 9l6.2 13.4 14.6 1.7-10.8 10 2.9 14.4L32 41.3l-12.9 7.2 2.9-14.4-10.8-10 14.6-1.7z" fill="#d81b8c"/%3E%3Crect x="14" y="52" width="10" height="4" rx="2" fill="#f5d90a"/%3E%3Crect x="27" y="52" width="10" height="4" rx="2" fill="#f5d90a"/%3E%3Crect x="40" y="52" width="10" height="4" rx="2" fill="#f5d90a"/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAADP0lEQVRYhb2XX0xTZxjGf+9pSw6t1RYmVRoJmWCdOqNy5Z9ETdzVpomKJi7TC71fsizTuOxi3m53m1cSL4xb1BtjwoWJCTo3b9YMgn8ho7ppSqsWHFgoFKGvF1hW4Rx6OCLP1fm+93m+5/n+nfYIJYhE1td4De+XiHwKNAIB5geDQJciv/r9Ay2JRCJfLEjxIRptOoByFgjOk6kduhX2plLt3VMB3phfKg30ntEvxsTmZLKzRyKR9TVejy+xADOfjju9qWCTJ7Q4ehKRXW5GCOCjAg+vKLiRR4LB/L8GIp+5UQPslgZ20+BWjqgcMYCVbsQ+POwjRrOspgLDZQI2GMAiN9pPpJ5qKgljsot6dwEg5Cq6IOwnNtU+KGswXF4gVwG2SpR6lky1VxBkC9GFC3CQj2b0HZI1rgJItLZJrQp+vCyVAMs0wFL81IifGg2wXBaxjg8sB7tHH2kd4rkM81xzZMjxVIbJ6DA5xp0HCGHyo+zkQ0KuZjUdjxjguN7gP0Zn1Cy3YIBRvtI27pJ5Z/Nu+vla2yzNbQMADDHGCb1BXNOuzTt4yjd6nZeM2XJmPYR5JviOm1zjnzmb39Ik3+rvtntfhLfcQBMoP+ifZBljv8TK0QFoJcFP/EUBy/P9FhxdQ0W5wANH5gDnuOvI3HEAgBhVjgPE1Dl3DgGqnQeYA9dxgAYJz+jLMEKGkRn9jRZcO5Q9hEWsLtmCUca5oj38wn0KFNgrq/ictQTwTXLV+Qo4ChAWkyoqKaC06WPO0MmLkplf1C6u8ojDrGOPNBIWk2qtpN9idabDszhY+3050kYiLBGTU3qLVnoYsbjbeSaIk+YmTwiLySB5kmTLBrD9MSqFH2/ZF4pbjfHmo2FWzNXcqUbgpRfRTlS2WxEunn7MprW5qfYf8QDHTtSxc/MQP59KUuGbXLz8mMGx4yuI3/bbaqyg8NBQNc7bziL39t8s05w0HM4ZqP5fE1EqzcKsGpsVaBXY4Y3WZjuAj22Z7weDCg0G/DaOeJqB/gU0V1E9mkq19xkAvb3xvxW2AV0LYD4oqs3JdMdlAE+xN5tN99XVVbWMjHqeCYRAgoA5T6ZDwD2BFoUvetMd7cXCa9RzD3JiE/euAAAAAElFTkSuQmCC">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0BAMAAADP4xsBAAAAGFBMVEX////v7/H12Qp+dkvYG4yfG3FPGksbGjPbYqFOAAAFDElEQVR42u2bT28bRRjGn3ntcuGytlO4obXLB7AD4uxIgXMq8QEiwRFufA0+AAJUvkE4t4HkzKHpjQNC8YWqakN3LvxRY3s42Lv2emd35p15V20i5uDEa/s3zz7zzjszu7MK5aL69yYJ+CVbPL7UO6jyu/1DBJf5zxf16MGnCWLK8wd16MHniCzz77dM6UiSQeNf/7WgBcgAvfekilZfQqK8/fezopqc/BFkyifJLvruVAiNz3YMUV9IkUG5JWvV70CufJxsozvHgmh1fxu9B8lyN9mg1bEoei2bpJ0GgH6BVkfC6O44R1MijMZBjt6TJuOtZIUWbkQAwNEKTfJkDFbovRbQ3QQgIG0BjRQgqGkb6AOAWrEauANQK1YDKgG1YzVwBMLY/+vLmf93eyDF6OVGMwYbEKcVtWFENroc/2acLyfEYBuA4UjKSahLlu4xy2qAYXaP0rbQnG5uNCv8iMacVmS1I0N1Vrx4lQ4jQnQhXVw1E62IE9W8Hkm8VuS0I3ETyLIFtC6Jl0SbnSoE0Ut2ZiWmHwxH3gD0Ji95ZyjitqJ/OxInN1X+FUFr6wmIo7UoellTjQDatIee1Z5CNFrXnkIs2jRUFIlehsz9iO+HryOvG73bSfw6DQW0omc7EjM3MTKUe+aeZdXzXz5Oes5FULfZ46zGVpNlQE8lvRB0ZnTm9OllE74biN3GK7s7XR9rXQGUZVBJr+dCv+SCc7zuuYJviKgrcE3o0MtnKnV3mZGQaAtaBV3FsCwSyad+jzL0yiEhsm0tRBCRPfTMfHzZ1rCiumuL0aJr8vWERx4k/mhev6kxkBhn6N9bmtAc2XWtToiW3WcOu/5Xd2pDlbha/NMZscV4twohUvYwYIrjJ7shlAhxsodBEzMf2U3xT+zUUKp9EjqdHIb2Fjfa1d2bLSNEyO5HzK+bZTvamRAuux+1KlBNHyZiFz7ZYzFzgcRYLL0+dIuG6OBTuqWqb6QhJuKcbqXqm2mIjsgwt1L1jTTEuObzOu6KWWkapnUrqtUIuJf4q/ZHq1ECYJTIoMtrliSXLmGItsyI1b5v9PmqHqRec+oA1f2tsKOhgOoC3S9NKzfv4g2hnQlrP401xNS6Wziv49ClmNiJFx1liD2SR0m8IcoOWR+OUl0nz90tyRF79ctSte+IPgd6kDYvdU2wIc0BTMPgOxy671ySXgaiyb1GDzVk4rf98s1bcPyPlkTrG6jadLrpzVO96M5sh+dneRP0DnePqMN1nj3N70mqvam36vlJ0bjZyerv5og5Xf19VNztNC/OLZAl2W6Hnm1XowHgert9ftwcX5crq+qFa51xXrwUtVVmN7YEaMiy2WPu2NdoKpXB4sg5OfcfLMKD77yl4JuRc7NHx3547NxCQZb9B93qBcpp5Uj5/vPU4iOV4gqbBw7KvyqB9ir1d20bYci22ePOzhMC+eta9LRS/4Gtbyjg3eOqUT8VTue/Oi0+zB/Luyoe+frQMsX6Riug81UL8TH/GsTZwwnWXu0OgHkLKfv0GQjARRsdZpVUr+XJr/QKbX4QR5/lQ8GV+JA7y9EL6RR1rYsB7FIY/WAzNr7Q4o2Yo82JeCMWI7qo7FdPttHmO2mnN/MQwSB5rnemOL9IWTI/qYx8s30Z9Le6gv7nt4kE+eHMMl7/JZFcH15YpwJPr1NBcnmW8UekJ+bRRf1t0MH704iR5XfddIdV9dMPeiGC/6w8oP8fojdWGTRaFV8AAAAASUVORK5CYII=">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: scoreboard header, tab bar, one working panel; mobile-first for parents in the stands */
+  --bg: #f4f3f8;
+  --surface: #ffffff;
+  --ink: #1b1a33;
+  --muted: #6b6984;
+  --line: #e2e0ec;
+  --accent: #d81b8c;
+  --accent-soft: #fbe3f1;
+  --gold: #f5d90a;
+  --gold-ink: #4a4200;
+  --good: #1a8a5a;
+  --warn: #b5641a;
+  --head-bg: #1b1a33;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12111f; --surface: #1c1b2e; --ink: #f1effa; --muted: #a29fbd; --line: #2e2c47;
+    --accent: #ff5cb8; --accent-soft: #3a1830; --gold: #f5d90a; --gold-ink: #2b2600;
+    --good: #4ccf93; --warn: #f0a25a; --head-bg: #0b0a16; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12111f; --surface: #1c1b2e; --ink: #f1effa; --muted: #a29fbd; --line: #2e2c47;
+  --accent: #ff5cb8; --accent-soft: #3a1830; --gold: #f5d90a; --gold-ink: #2b2600;
+  --good: #4ccf93; --warn: #f0a25a; --head-bg: #0b0a16; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.45; }
+header { background: var(--head-bg); color: #fff; padding: 18px 16px 0; }
+.wrap { max-width: 980px; margin: 0 auto; }
+h1 { font-family: var(--font-display); font-weight: 800; font-size: 34px; letter-spacing: .5px; margin: 0; text-transform: uppercase; line-height: 1; }
+h1 span { color: var(--accent); }
+.sub { color: #c9c6e0; margin: 6px 0 14px; font-size: 15px; }
+.by { color: #fff; margin: 6px 0 0; font-size: 15px; font-weight: 600; letter-spacing: .3px; }
+footer.site { color: var(--muted); font-size: 13px; padding: 0 16px 32px; }
+nav { display: flex; gap: 4px; }
+.more { position: relative; }
+.more-menu { position: absolute; right: 0; top: 100%; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,.18); display: grid; }
+.more-menu[hidden] { display: none; }
+.side2 { display: grid; gap: 14px; margin-bottom: 16px; align-items: start; }
+.small-box { padding: 12px; }
+.small-box h3 { font-size: 17px; }
+details.fold > summary { cursor: pointer; list-style: none; color: var(--accent); font-weight: 700; font-size: 14px; margin-top: 8px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: " ▾"; }
+details.fold[open] > summary::after { content: " ▴"; }
+@media (max-width: 640px) {
+  #ourSwitch { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px 4px; }
+  #ourSwitch::-webkit-scrollbar { display: none; }
+  #ourSwitch button { flex: 0 0 auto; white-space: nowrap; }
+  #ourSwitch button small { display: none; }
+}
+.small-box summary { cursor: pointer; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.small-box summary::-webkit-details-marker { display: none; }
+.small-box summary::after { content: "Show more ▾"; font-size: 14px; color: var(--accent); white-space: nowrap; }
+.small-box details[open] summary::after { content: "Show less ▴"; }
+.small-box summary h3 { margin: 0; }
+.small-box ul { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
+.small-box li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.small-box li:last-child { border-bottom: 0; }
+@media (max-width: 420px) { nav { gap: 0; } header nav > button[data-view], header .more > button { font-size: 16px; padding: 10px 6px; letter-spacing: .2px; } }
+.more-menu button { color: var(--ink); text-align: left; border-bottom: 0; border-radius: 6px; padding: 10px 12px; }
+.more-menu button[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
+@media (min-width: 700px) { nav { flex-wrap: wrap; } }
+nav button { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: .5px; text-transform: uppercase;
+  background: transparent; color: #c9c6e0; border: 0; padding: 10px 12px; cursor: pointer; border-bottom: 4px solid transparent; white-space: nowrap; }
+nav button[aria-selected="true"] { color: #fff; border-bottom-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+main { padding: 18px 16px 40px; }
+.panel[hidden] { display: none; }
+h2 { font-family: var(--font-display); font-weight: 700; font-size: 26px; text-transform: uppercase; margin: 0 0 4px; text-wrap: balance; }
+h3 { font-family: var(--font-display); font-weight: 700; font-size: 20px; text-transform: uppercase; margin: 0 0 6px; text-wrap: balance; }
+.hint { color: var(--muted); margin: 0 0 14px; font-size: 15px; max-width: 65ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+select, input[type="search"] { font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; min-width: 260px; max-width: 100%; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; }
+tr:last-child td { border-bottom: 0; }
+tr.sep td { background: var(--bg); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 700; padding: 6px 12px; }
+td.num, th.num { text-align: right; }
+.rank { font-family: var(--font-display); font-weight: 800; font-size: 24px; width: 44px; color: var(--muted); }
+tr.top1 .rank { color: var(--accent); }
+tr.mine td { background: var(--accent-soft); }
+.team-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.team-link:hover { text-decoration-color: var(--accent); }
+.bar { height: 8px; background: var(--accent-soft); border-radius: 4px; min-width: 90px; position: relative; overflow: hidden; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; }
+.best { background: var(--gold); color: var(--gold-ink); padding: 1px 6px; border-radius: 4px; font-weight: 700; }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.good { color: var(--good); border-color: currentColor; }
+.pill.warn { color: var(--warn); border-color: currentColor; }
+.pill.accent { color: var(--accent); border-color: currentColor; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+.stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.stat b { display: block; font-family: var(--font-display); font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat span { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 700; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.scores { display: flex; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
+.scores span { background: var(--bg); padding: 4px 8px; border-radius: 6px; font-size: 15px; }
+.scores span.best { background: var(--gold); color: var(--gold-ink); }
+.teamlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.teamlist .card { padding: 10px 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.teamlist .card small { color: var(--muted); display: block; font-size: 13px; }
+.chip-btn { font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip-btn:hover { border-color: var(--accent); }
+.notes { margin-top: 22px; color: var(--muted); font-size: 14px; max-width: 70ch; }
+.notes li { margin-bottom: 4px; }
+.vs { font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--accent); text-align: center; }
+.cmp-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.cmp-row:last-child { border-bottom: 0; }
+.cmp-row .mid { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 700; text-align: center; min-width: 110px; }
+.cmp-row .l { text-align: right; font-weight: 700; font-size: 18px; }
+.cmp-row .r { text-align: left; font-weight: 700; font-size: 18px; }
+.win { color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.empty { color: var(--muted); font-style: italic; }
+/* season schedule */
+.sched { display: grid; gap: 12px; }
+.comp { display: grid; grid-template-columns: 92px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; border-left: 6px solid var(--line); }
+.comp.next { border-left-color: var(--accent); }
+.date { text-align: center; }
+.date .m { font-family: var(--font-display); font-weight: 700; font-size: 16px; text-transform: uppercase; color: var(--accent); }
+.date .d { font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 1; }
+.date .c { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 700; }
+.comp ul { margin: 6px 0 0; padding-left: 18px; }
+.comp li { margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+.status { display: inline-block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; padding: 2px 8px; border-radius: 6px; background: var(--bg); color: var(--muted); }
+.status.live { background: var(--accent); color: #fff; }
+.headline { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+@media (prefers-reduced-motion: no-preference) { .bar i { transition: width .4s ease; } }
+@media (max-width: 640px) { .col-bar { display: none; } table { min-width: 0; } th, td { padding: 9px 8px; } .team-link { font-size: 15px; } .rank { width: 32px; font-size: 20px; } }
+@media (max-width: 420px) { h1 { font-size: 28px; } select, input[type="search"] { min-width: 0; width: 100%; } .controls label { width: 100%; } .comp { grid-template-columns: 70px 1fr; gap: 10px; } }
+.switch { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.switch button { font-family: var(--font-display); font-weight: 700; font-size: 17px; text-transform: uppercase; letter-spacing: .4px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; line-height: 1.1; }
+.switch button small { display: block; font-family: var(--font-body); font-weight: 600; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.switch button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.switch button[aria-pressed="true"] small { color: #fff; }
+.stats.compact { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
+.stats.compact .stat { padding: 8px 10px; }
+.stats.compact .stat b { font-size: 22px; }
+.stats.compact .stat span { font-size: 11px; }
+.wpodium { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 8px; }
+.wpod { border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+.wpod span { font-family: var(--font-display); font-weight: 800; font-size: 26px; text-transform: uppercase; }
+.wpod b { font-size: 16px; line-height: 1.25; }
+.wpod em { font-style: normal; font-variant-numeric: tabular-nums; font-weight: 700; }
+.wpod.gold { background: linear-gradient(135deg, #f5d90a, #e8b400); color: #2b2600; }
+.wpod.silver { background: linear-gradient(135deg, #e4e6ee, #b9bdcc); color: #1b1a33; }
+.wpod.bronze { background: linear-gradient(135deg, #e7a46a, #b8733a); color: #2a1404; }
+.bid { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+.bid.FP { background: var(--gold); color: var(--gold-ink); }
+.bid.PP { background: var(--accent); color: #fff; }
+.bid.AL { color: var(--good); border-color: currentColor; }
+.bid.WC { color: var(--muted); border-color: currentColor; }
+.bid.tag { font-size: 11px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; letter-spacing: .3px; }
+.bidlist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.bidlist li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.bidlist li:last-child { border-bottom: 0; padding-bottom: 0; }
+.bidlist li.mine { background: var(--accent-soft); border-radius: 6px; padding: 4px 6px; }
+html:not(.unlocked) body > :not(#gate):not(#ended) { display: none !important; }
+html.unlocked #gate { display: none; }
+html.ended body > :not(#ended) { display: none !important; }
+html.embed body > header, html.embed .testnote, html.embed .fb { display: none !important; }
+html.embed main.wrap { padding-top: 4px; }
+#ended { display: none; }
+html.ended #ended { display: flex; position: fixed; inset: 0; align-items: center; justify-content: center; background: var(--navy, #1d1836); padding: 20px; }
+#ended .box { background: #fff; border-radius: 16px; padding: 28px 24px; max-width: 420px; text-align: center; }
+#ended h1 { margin: 0 0 8px; font-size: 30px; }
+#ended p { margin: 6px 0; color: var(--muted); }
+#gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--head-bg); }
+#gate form { width: 100%; max-width: 340px; background: var(--surface); color: var(--ink); border-radius: 14px; padding: 26px 22px; text-align: center; }
+#gate h1 { font-family: var(--font-display); font-size: 30px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .02em; }
+#gate h1 span { color: var(--accent); }
+#gate p { margin: 0 0 16px; color: var(--muted); }
+#gate input { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+#gate button { width: 100%; margin-top: 10px; font: inherit; font-weight: 700; padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+#gate .err { color: var(--accent); min-height: 1.4em; margin: 10px 0 0; font-size: 15px; }
+
+.testnote { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; margin: 0 0 16px; font-size: 15px; }
+.stat small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+small.muted, .muted { color: var(--muted); }
+.fb ol { margin: 0; padding-left: 20px; }
+table.collapsed tr.extra { display: none; }
+.bidkey { margin-top: 12px; background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.bidkey ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.bidkey .bid { min-width: 34px; text-align: center; margin-right: 4px; }
+.fb li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div id="ended"><div class="box"><h1>Cheer Score <span style="color:var(--accent)">Tracker</span></h1>
+  <p><b>This preview has ended.</b></p>
+  <p>Thanks for trying it! If you'd like to keep using Cheer Score Tracker, just message Heather.</p></div></div>
+<div id="gate">
+  <form id="gateForm" autocomplete="off">
+    <h1>Cheer Score <span>Tracker</span></h1>
+    <p>Enter the password to see the scores.</p>
+    <label for="gatePw" style="position:absolute;left:-9999px">Password</label>
+    <input id="gatePw" type="password" placeholder="Password" required>
+    <button type="submit">Enter</button>
+    <p class="err" id="gateErr" role="alert"></p>
+  </form>
+</div>
+<script>
+document.getElementById("gateForm").addEventListener("submit", async function (e) {
+  e.preventDefault();
+  var pw = document.getElementById("gatePw").value.trim().toUpperCase().replace(/[\s-]/g, "");
+  var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
+  var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+  if (hex === CST_KEY) {
+    try { [CST_STORE].concat(window.CST_EXTRA || []).forEach(function (k) { localStorage.setItem(k, CST_KEY); }); } catch (err) {}
+    document.documentElement.classList.add("unlocked");
+    window.scrollTo(0, 0);
+  } else {
+    document.getElementById("gateErr").textContent = "That password didn't work. Try again.";
+  }
+});
+</script>
+<header>
+  <div class="wrap">
+    <h1>Cheer Score <span>Tracker</span></h1>
+    <p class="by">by Heather Natoli</p>
+    <p class="sub">Know who you're up against before the mat.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="testnote"><b>Test page.</b> This was made just for your team so you can try it out. <b id="endsAt"></b> <span id="otherPage"></span>Look around, then tell Heather what you think (questions at the bottom).</p>
+
+  <h2 id="teamTitle"></h2>
+  <p class="hint" id="teamSub"></p>
+  <div class="headline" id="head"></div>
+
+  <section class="card" style="margin-bottom:16px" id="fieldCard">
+    <h3>Your division this season</h3>
+    <p class="hint" style="margin-bottom:8px"><span class="divText"></span> teams with scores so far in 2026–27, ranked by season average. "Faced you" means they've been in your division at a competition.</p>
+    <div class="tablewrap" style="border:0"><table id="field"></table></div>
+    <button type="button" class="chip-btn" id="fieldMore" style="margin-top:10px" aria-expanded="false"></button>
+    <div class="bidkey">
+      <b>What the bid letters mean</b> <small class="muted">(<span class="eosName"></span> bids won so far)</small>
+      <ul>
+        <li><span class="bid FP">FP</span> <b>Full Paid</b> (yellow): entry fees covered</li>
+        <li><span class="bid PP">PP</span> <b>Partial Paid</b> (pink): about half of the fees covered</li>
+        <li><span class="bid AL">AL</span> <b>At-Large</b> (green outline): team pays, starts in the semifinals</li>
+        <li><span class="bid WC">WC</span> <b>Wild Card</b> (gray outline): team pays, starts in the wild card round</li>
+      </ul>
+    </div>
+    <p class="hint" style="margin:8px 0 0;font-size:13px">Medium or Small shows when an event split the division by size.</p>
+  </section>
+
+  <h3>Your season</h3>
+  <p class="hint">Each competition on your schedule, with how you did there last season and who was in your division.</p>
+  <div class="sched" id="sched"></div>
+
+  <section class="card" style="margin-top:16px" id="histCard">
+    <h3><span class="shortName"></span> history</h3>
+    <div class="tablewrap" style="border:0"><table id="hist"></table></div>
+  </section>
+
+  <section class="card fb" style="margin-top:16px">
+    <h3>Tell Heather what you think</h3>
+    <p class="hint" style="margin-bottom:8px">Just reply to her Facebook message. Honest answers help the most, good or bad.</p>
+    <ol>
+      <li>What did you look at first?</li>
+      <li>What was confusing or missing?</li>
+      <li>Would you use this before your next comp?</li>
+      <li>Would you pay for it? What feels fair per month: $3, $4, $5, or more?</li>
+      <li>Who at your gym would want this most: parents or coaches?</li>
+    </ol>
+  </section>
+
+  <p class="notes">Scores are final event scores from public competition results. Only gym and team names are shown. Not affiliated with Varsity Spirit or any event producer. Last updated Dec 16, 2026.<br>© 2026 Heather Natoli · Cheer Score Tracker. Made for this team to try; please don't copy or share.</p>
+</main>
+
+<script>
+const SCHED_BASE = (my) => [
+  { name: "Royal Events Great Lakes Crown", short: "Great Lakes Crown", city: "Battle Creek, MI", start: "2026-11-14", end: "2026-11-15", done: true,
+    result: my.royal, field: [] },
+  { name: "WSF Grand Nationals", short: "WSF", city: "Louisville, KY", start: "2026-12-04", end: "2026-12-06", done: true,
+    result: my.wsf, field: my.wsfField, note: my.wsfNote },
+  { name: "Deep South Spirit Cheer Tour", short: "Deep South", city: "Pigeon Forge, TN", start: "2026-12-12", end: "2026-12-13", done: true,
+    result: "Scores from this event aren't posted online.", field: [] },
+  { name: "JAMfest Cheer Super Nationals", short: "JAMfest", city: "Indianapolis, IN", start: "2027-01-16", end: "2027-01-17",
+    last: my.jamLast, field: [] },
+  { name: "The Gold Rush", short: "Gold Rush", city: "Chicago, IL", start: "2027-02-13", end: "2027-02-14",
+    last: "No history here on file.", field: [] },
+  { name: "Liberty Spirit Steel City Championship", short: "Steel City", city: "Pittsburgh, PA", start: "2027-03-06", end: "2027-03-07",
+    last: "No history here on file.", field: [] },
+  { name: "NCA All-Star Nationals", short: "NCA", city: "Houston, TX", start: "2027-03-19", end: "2027-03-21",
+    last: "No history here on file.", field: [] },
+  { name: "The Allstar World Championship", short: "ASWC", city: "Orlando, FL", start: "2027-04-14", end: "2027-04-18", eos: true,
+    last: my.aswc, field: [] }
+];
+const BID_NAMES = { FP: "Full Paid", PP: "Partial Paid", AL: "At-Large", WC: "Wild Card" };
+/* ======================= DATA ======================= */
+const OURS = "Diamond Athletics R3venge";
+const DIV = "L3 Junior Flex Medium D2";
+const TODAY = new Date();
+const R27 = [
+  ["Diamond Athletics R3venge", "2026-12-06", "WSF Grand Nationals", 1, 96.7125, "M"],
+  ["GU Shamrocks Envy", "2026-12-06", "WSF Grand Nationals", 2, 96.1875, "M"]
+];
+const BIDS = {};
+const HIST = [
+  ["2026–27", "2026-12-06", "WSF Grand Nationals", 1, 96.7125, "L3 Junior Flex D2 Medium · D2 Summit paid bid"],
+  ["2025–26", "2026-01-18", "JAMfest Cheer Super Nationals", 5, 93.2833, "L3 Junior Flex D2 Small B"]
+];
+const SCHEDULE = SCHED_BASE({
+  royal: "Won a paid bid to The Allstar World Championship. Scores from this event aren't posted online.",
+  wsf: "1st · 96.71. Hit zero on day 1, 0.25 in deductions on day 2. Won a paid bid to The D2 Summit.",
+  wsfField: ["1st · Diamond Athletics R3venge · 96.71", "2nd · GU Shamrocks Envy · 96.19"],
+  wsfNote: "Only 2 teams in the division. R3venge led after both days.",
+  jamLast: "Last season R3venge was 5th here with 93.28 (L3 Junior Flex D2 Small B).",
+  aswc: "Paid bid in hand."
+});
+const CFG = { city: "Davisburg, MI", divText: "L3 Junior Flex Medium D2", shortName: "R3venge", eosName: "D2 Summit",
+  bidText: "Paid", bidNote: "won at WSF · plus a paid ASWC bid", bestLabel: r => "WSF, " + ordinal(r[3]) };
+/* ======================= HELPERS ======================= */
+(function () { const e = new Date(CST_EXPIRES); const el = document.getElementById("endsAt");
+  if (el) el.textContent = "Preview ends " + e.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ".";
+  const ms = e - Date.now(); if (ms > 0 && ms < 2147483647) setTimeout(() => { document.documentElement.classList.remove("unlocked"); document.documentElement.classList.add("ended"); }, ms); })();
+const fmt = n => n.toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const d = s => new Date(s + "T12:00:00");
+const short = s => { const x = d(s); return MON[x.getMonth()] + " " + x.getDate(); };
+const bidPill = c => c ? ` <span class="bid tag ${c}" title="${CFG.eosName} bid: ${BID_NAMES[c]}">${c}</span>` : "";
+
+/* ======================= HEADLINE ======================= */
+const mine = R27.filter(r => r[0] === OURS);
+const avg = mine.reduce((a, r) => a + r[4], 0) / mine.length;
+const best = Math.max(...mine.map(r => r[4]));
+const next = SCHEDULE.find(c => c.start && d(c.end || c.start) >= TODAY);
+const days = next ? Math.max(0, Math.ceil((d(next.start) - TODAY) / 86400000)) : null;
+document.getElementById("teamTitle").textContent = OURS;
+document.getElementById("teamSub").textContent = DIV + " · " + CFG.city;
+document.querySelectorAll(".divText").forEach(e => e.textContent = CFG.divText);
+document.querySelectorAll(".eosName").forEach(e => e.textContent = CFG.eosName);
+document.querySelectorAll(".shortName").forEach(e => e.textContent = CFG.shortName);
+const bestRow = mine.reduce((a, r) => r[4] > a[4] ? r : a, mine[0]);
+document.getElementById("head").innerHTML = `
+  <div class="stat"><span>Next up</span><b style="font-size:22px">${next ? esc(next.short || next.name) : "—"}</b><small>${next ? (next.approx ? MON[d(next.start).getMonth()] + " (date TBA)" : short(next.start) + "–" + (d(next.end).getMonth() !== d(next.start).getMonth() ? short(next.end) : d(next.end).getDate())) + " · " + esc(next.city) : ""}</small></div>
+  <div class="stat"><span>Days to go</span><b>${next && next.approx ? "—" : (days ?? "—")}</b></div>
+  <div class="stat"><span>Season avg</span><b>${mine.length ? fmt(avg) : "—"}</b><small>${mine.length ? mine.length + " comp" + (mine.length === 1 ? "" : "s") : "no scores yet"}</small></div>
+  <div class="stat"><span>Season best</span><b>${mine.length ? fmt(best) : "—"}</b><small>${mine.length ? esc(CFG.bestLabel(bestRow)) : "first comp coming up"}</small></div>
+  <div class="stat"><span>${esc(CFG.eosName)}</span><b style="font-size:22px">${esc(CFG.bidText)}</b><small>${esc(CFG.bidNote)}</small></div>`;
+
+/* ======================= DIVISION FIELD ======================= */
+const byTeam = {};
+R27.forEach(r => (byTeam[r[0]] = byTeam[r[0]] || []).push(r));
+const ourSize = {}; mine.forEach(r => ourSize[r[1] + r[2]] = r[5]);
+const rows = Object.entries(byTeam).map(([team, rs]) => {
+  rs.sort((a, b) => a[1].localeCompare(b[1]));
+  const a = rs.reduce((s, r) => s + r[4], 0) / rs.length;
+  const latest = rs[rs.length - 1];
+  const faced = team !== OURS && rs.some(r => (r[1] + r[2]) in ourSize && (r[5] === "no size" || ourSize[r[1] + r[2]] === "no size" || r[5] === ourSize[r[1] + r[2]]));
+  const sizes = [...new Set(rs.map(r => r[5]).filter(x => x !== "no size"))].map(x => x === "M" ? "Medium" : "Small").join(", ");
+  return { team, a, n: rs.length, latest, faced, sizes };
+}).sort((x, y) => y.a - x.a);
+const topAvg = rows[0].a;
+const TOP_N = 5;
+document.getElementById("field").innerHTML = `<thead><tr><th>#</th><th>Team</th><th class="num">Avg</th><th class="num">Comps</th></tr></thead><tbody>` +
+  rows.map((r, i) => `<tr class="${r.team === OURS ? "mine" : ""}${i === 0 ? " top1" : ""}${i >= TOP_N ? " extra" : ""}">
+    <td class="rank">${i + 1}</td>
+    <td><b>${esc(r.team)}</b>${bidPill(BIDS[r.team])}${r.faced ? ' <span class="pill accent">Faced you</span>' : ""}<br><small class="muted">Latest: ${ordinal(r.latest[3])} · ${fmt(r.latest[4])} · ${esc(r.latest[2])}, ${short(r.latest[1])}${r.sizes ? " · " + esc(r.sizes) : ""}</small></td>
+    <td class="num">${r.a === topAvg ? `<span class="best">${fmt(r.a)}</span>` : fmt(r.a)}</td>
+    <td class="num">${r.n}</td></tr>`).join("") + "</tbody>";
+
+if (!Object.keys(BIDS).length) document.querySelector(".bidkey").hidden = true;
+if (rows.length < 2) { document.getElementById("fieldCard").innerHTML = '<h3>Your division this season</h3><p class="hint" style="margin:0">' + esc(CFG.noFieldNote || "No other team scores on file yet.") + '</p>'; }
+if (CFG.otherPage) document.getElementById("otherPage").innerHTML = 'Also see <a href="' + CFG.otherPage.href + '">' + esc(CFG.otherPage.label) + "'s page</a> (same password). ";
+const fieldT = document.getElementById("field"), moreBtn = document.getElementById("fieldMore");
+const ourRank = rows.findIndex(r => r.team === OURS) + 1;
+function setMore(open) {
+  fieldT.classList.toggle("collapsed", !open);
+  moreBtn.setAttribute("aria-expanded", open);
+  moreBtn.textContent = open ? "Show top " + TOP_N + " only ▴" : "Show all " + rows.length + " teams" + (ourRank > TOP_N ? " (" + CFG.shortName + " is #" + ourRank + ")" : "") + " ▾";
+}
+if (rows.length > TOP_N) { setMore(false); moreBtn.addEventListener("click", () => setMore(fieldT.classList.contains("collapsed"))); } else if (moreBtn) moreBtn.hidden = true;
+
+/* ======================= SCHEDULE ======================= */
+let marked = false;
+document.getElementById("sched").innerHTML = SCHEDULE.map(c => {
+  const isNext = !marked && c.start && !c.done && d(c.end || c.start) >= TODAY;
+  if (isNext) marked = true;
+  const dateBox = c.start && c.approx
+    ? `<div class="m">${MON[d(c.start).getMonth()]}</div><div class="c">${d(c.start).getFullYear()}<br>date TBA</div>`
+    : c.start
+    ? `<div class="m">${MON[d(c.start).getMonth()]}</div><div class="d">${d(c.start).getDate()}${c.end && c.end !== c.start ? "–" + (d(c.end).getMonth() !== d(c.start).getMonth() ? "<small style=\"font-size:16px\">" + MON[d(c.end).getMonth()] + "</small> " : "") + d(c.end).getDate() : ""}</div><div class="c">${d(c.start).getFullYear()}</div>`
+    : `<div class="m">TBA</div><div class="c">Date not posted yet</div>`;
+  const status = c.done ? '<span class="status">Done</span>' : isNext ? '<span class="status live">Next up</span>' : c.eos ? '<span class="status">End of season</span>' : '<span class="status">Upcoming</span>';
+  return `<div class="comp${isNext ? " next" : ""}">
+    <div class="date">${dateBox}</div>
+    <div><h3 style="margin-bottom:2px">${esc(c.name)}</h3>
+      <div style="color:var(--muted);font-size:14px;margin-bottom:6px">${esc(c.city)}${c.lastDates ? " · last year " + esc(c.lastDates) : ""} ${status}</div>
+      ${c.result ? `<p style="margin:0 0 4px"><b>Your result:</b> ${esc(c.result)}</p>` : ""}
+      ${c.last ? `<p style="margin:0 0 4px">${esc(c.last)}</p>` : ""}
+      ${c.field.length ? "<ul>" + c.field.map(f => `<li>${esc(f)}</li>`).join("") + "</ul>" : ""}
+      ${c.note ? `<p class="hint" style="margin:6px 0 0;font-size:14px">${esc(c.note)}</p>` : ""}
+      ${!c.done ? '<p class="hint" style="margin:6px 0 0;font-size:13px">Who\'s in your division fills in once the performance order is posted, usually about a week before.</p>' : ""}
+    </div></div>`;
+}).join("");
+
+/* ======================= HISTORY ======================= */
+if (!HIST.length) document.getElementById("histCard").hidden = true;
+let lastSeason = null;
+document.getElementById("hist").innerHTML = `<thead><tr><th>Date</th><th>Competition</th><th>Place</th><th class="num">Score</th></tr></thead><tbody>` +
+  HIST.map(h => {
+    const sep = h[0] !== lastSeason ? `<tr class="sep"><td colspan="4">${h[0]} season</td></tr>` : "";
+    lastSeason = h[0];
+    return sep + `<tr><td>${short(h[1])}</td><td>${esc(h[2])}<br><small class="muted">${esc(h[5])}</small></td><td>${ordinal(h[3])}</td><td class="num">${fmt(h[4])}</td></tr>`;
+  }).join("") + "</tbody>";
+</script>
+<script data-goatcounter="https://heathernatoli.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
