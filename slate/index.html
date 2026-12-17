@@ -315,13 +315,16 @@ const TODAY = new Date();
 const R27 = [
   ["Kansas City Athletic Cheer Slate", "2026-12-13", "America's Best Grand Nationals", 3, 95.4792, "S"],
   ["KC Cheer FIESTA", "2026-12-13", "America's Best Grand Nationals", 4, 95.2042, "S"],
+  ["Dakota Spirit Smoke", "2026-12-13", "America's Best Grand Nationals", 1, 97.3834, "S"],
+  ["Cheer Athletics Rockwall Karma", "2026-12-13", "America's Best Grand Nationals", 2, 96.4, "S"],
+  ["Cheer Eclipse Galaxy", "2026-12-13", "America's Best Grand Nationals", 5, 93.6833, "S"],
   ["University Cheer Force Rain", "2026-12-06", "Cheer Power Holiday Roseville Showdown", 1, 98.0833, "no size"],
   ["Northern Elite Rampage", "2026-11-22", "ASC King of the Jungle Twin Cities Showdown", 1, 97.0833, "no size"],
   ["Northern Elite Rampage", "2026-12-13", "Nation's Choice Grand Nationals", 2, 95.6875, "no size"],
   ["Reign Athletics Ice", "2026-12-06", "Champion Cheer and Dance Grand Nationals", 1, 96.4875, "no size"]
 ];
 // Summit 2027 bids (Cheer Theory bid list, Dec 17)
-const BIDS = { "Kansas City Athletic Cheer Slate": "WC", "KC Cheer FIESTA": "WC", "University Cheer Force Rain": "AL", "Northern Elite Rampage": "AL", "Reign Athletics Ice": "PP" };
+const BIDS = { "Kansas City Athletic Cheer Slate": "WC", "KC Cheer FIESTA": "WC", "University Cheer Force Rain": "AL", "Northern Elite Rampage": "AL", "Reign Athletics Ice": "PP", "Cheer Athletics Rockwall Karma": "WC" };
 const BID_NAMES = { FP: "Full Paid", PP: "Partial Paid", AL: "At-Large", WC: "Wild Card" };
 
 const HIST = [
@@ -332,11 +335,12 @@ const HIST = [
 
 const SCHEDULE = [
   { name: "The Cheer Expo", city: "Kansas City, MO", start: "2026-11-22", end: "2026-11-22", done: true,
-    result: "Won a Wild Card bid to The Summit. Score not posted online.",
+    result: "Won a Wild Card bid to The Summit. Scores and placements from this event aren't posted online.",
     field: ["KC Cheer FIESTA also won a Wild Card bid here in L3 Junior Small."] },
   { name: "America's Best Grand Nationals", short: "America's Best", city: "Kansas City, MO", start: "2026-12-12", end: "2026-12-13", done: true,
-    result: "3rd · 95.48.",
-    field: ["KC Cheer FIESTA was 4th, just behind you (95.20).", "Last year here Slate was 2nd (95.12) and FIESTA 4th (93.44)."] },
+    result: "3rd · 95.48. 0.75 in deductions on day 1, then hit zero in finals.",
+    field: ["1st · Dakota Spirit Smoke · 97.38", "2nd · Cheer Athletics Rockwall Karma · 96.40", "3rd · Kansas City Athletic Cheer Slate · 95.48", "4th · KC Cheer FIESTA · 95.20", "5th · Cheer Eclipse Galaxy · 93.68"],
+    note: "Last year here Slate was 2nd (95.12) and FIESTA 4th (93.44)." },
   { name: "Spirit Sports Nationals", short: "Spirit Sports", city: "Kansas City, MO", start: "2027-02-06", end: "2027-02-07",
     last: "No history here on file for Slate.", field: [] },
   { name: "JAMZ All Star Nationals", short: "JAMZ", city: "Las Vegas, NV", start: "2027-02-14", end: "2027-02-15",
