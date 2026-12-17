@@ -36,7 +36,7 @@ h2 { font: 700 24px/1.1 var(--font-display); text-transform: uppercase; margin: 
 .switch button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(27,26,51,.15); }
 label { display: block; font-weight: 600; font-size: 15px; margin: 12px 0 4px; }
 input { width: 100%; font: 400 17px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid #b9b6cf; border-radius: 10px; padding: 11px 12px; }
-input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .small { font-size: 14px; color: var(--muted); margin: 4px 0 0; }
 .go { width: 100%; margin-top: 18px; border: 0; border-radius: 999px; padding: 13px; background: var(--accent); color: #fff; font: 700 17px var(--font-body); cursor: pointer; }
 .go[disabled] { opacity: .6; cursor: default; }
@@ -74,6 +74,19 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 .field td:first-child { width: 34px; color: var(--muted); }
 .field td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .field tr.us td { font-weight: 700; background: var(--accent-soft); }
+.sub { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; }
+.sub h3 { font: 700 21px/1.1 var(--font-display); text-transform: uppercase; margin: 0 0 4px; }
+select, textarea { width: 100%; font: 400 17px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid #b9b6cf; border-radius: 10px; padding: 11px 12px; }
+textarea { resize: vertical; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-top: 14px; }
+.check input { width: auto; }
+.actions { margin-top: 18px; }
+.rev { display: block !important; }
+.rev .btns { display: flex; gap: 8px; margin-top: 8px; }
+.rev .btns button { flex: 1; }
+.ok-btn { background: var(--good); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font: 700 15px var(--font-body); cursor: pointer; }
+.del { color: var(--bad); }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -152,6 +165,59 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <div class="stats" id="tvStats"></div>
       <div id="tvDiv"></div>
       <div id="tvBody"></div>
+      <div id="tvActions" class="actions">
+        <button class="go" id="scoreOpen" type="button">Add a score</button>
+        <button class="go plain" id="compOpen" type="button" style="margin-top:10px">Add a comp to our schedule</button>
+      </div>
+
+      <form id="scoreForm" class="sub" hidden novalidate>
+        <h3>Add a score</h3>
+        <p class="hint">It shows for everyone after Heather checks it. A photo of the results makes that quick.</p>
+        <label for="sfEvent">Competition</label>
+        <select id="sfEvent"></select>
+        <div id="sfNew" hidden>
+          <label for="sfName">Competition name</label><input id="sfName" maxlength="120" placeholder="Like Spirit Sports Philly Nationals">
+          <label for="sfCity">City and state</label><input id="sfCity" maxlength="60" placeholder="Philadelphia, PA">
+          <div class="two"><div><label for="sfStart">First day</label><input id="sfStart" type="date"></div><div><label for="sfEnd">Last day</label><input id="sfEnd" type="date"></div></div>
+        </div>
+        <label for="sfDiv">Division</label><input id="sfDiv" maxlength="60">
+        <div class="two">
+          <div><label for="sfPlace">Place</label><input id="sfPlace" type="number" inputmode="numeric" min="1" max="99" placeholder="2"></div>
+          <div><label for="sfScore">Score (if posted)</label><input id="sfScore" inputmode="decimal" placeholder="96.25"></div>
+        </div>
+        <label for="sfNote">Other teams' places and scores (optional)</label>
+        <textarea id="sfNote" rows="3" maxlength="1500" placeholder="1st Cheer Extreme Senior Elite 97.10&#10;3rd Top Gun Lady Jags 95.80"></textarea>
+        <label for="sfPhoto">Photo or screenshot of the results (optional)</label>
+        <input id="sfPhoto" type="file" accept="image/*">
+        <button class="go" type="submit">Send score</button>
+        <button class="go plain" type="button" id="scoreCancel" style="margin-top:10px">Cancel</button>
+        <p class="msg" id="sfMsg" role="status" hidden></p>
+      </form>
+
+      <form id="compForm" class="sub" hidden novalidate>
+        <h3>Add a comp to our schedule</h3>
+        <p class="hint">Everyone following this team will see it.</p>
+        <label for="cfEvent">Competition</label>
+        <select id="cfEvent"></select>
+        <div id="cfNew" hidden>
+          <label for="cfName">Competition name</label><input id="cfName" maxlength="120">
+          <label for="cfCity">City and state</label><input id="cfCity" maxlength="60">
+          <div class="two"><div><label for="cfStart">First day</label><input id="cfStart" type="date"></div><div><label for="cfEnd">Last day</label><input id="cfEnd" type="date"></div></div>
+          <p class="small">New comps show for other parents once Heather approves them.</p>
+        </div>
+        <label class="check"><input id="cfTent" type="checkbox"> Not confirmed yet (tentative)</label>
+        <button class="go" type="submit">Add to schedule</button>
+        <button class="go plain" type="button" id="compCancel" style="margin-top:10px">Cancel</button>
+        <p class="msg" id="cfMsg" role="status" hidden></p>
+      </form>
+    </section>
+
+    <section class="card" id="reviewCard" hidden style="margin-top:14px">
+      <h2>Admin: review submissions</h2>
+      <p class="hint">Scores and new comps sent in by parents. Nothing shows for other parents until you approve it.</p>
+      <button class="go" id="revLoad" type="button">Show what's waiting</button>
+      <ul class="list" id="revList"></ul>
+      <p class="msg ok" id="revMsg" role="status" hidden></p>
     </section>
 
     <section class="card" id="adminCard" hidden style="margin-top:14px">
@@ -225,7 +291,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("who").textContent = session.user.email;
     show("home"); closeTeam(); closePicker();
     db.from("profiles").select("is_admin").eq("id", uid).maybeSingle().then(function (r) {
-      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; $("mergeCard").hidden = !admin; drawMine();
+      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; $("mergeCard").hidden = !admin; $("reviewCard").hidden = !admin; drawMine();
     });
     loadMine();
   }
@@ -296,8 +362,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
   function today() { var n = new Date(); return n.getFullYear() + "-" + ("0" + (n.getMonth() + 1)).slice(-2) + "-" + ("0" + n.getDate()).slice(-2); }
   function fmt(x) { return x == null ? "" : Number(x).toFixed(2); }
-  function closeTeam() { $("teamView").hidden = true; $("mineCard").hidden = false; }
+  function closeTeam() { curTeam = null; closeForms(); $("teamView").hidden = true; $("mineCard").hidden = false; }
+  var curTeam = null;
   function openTeam(id) {
+    curTeam = id; closeForms();
     var row = mine.filter(function (x) { return x.team_id === id; })[0]; if (!row) return;
     var t = row.teams;
     closePicker(); $("mineCard").hidden = true; $("addOpen").hidden = true; $("teamView").hidden = false;
@@ -311,7 +379,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     ]).then(function (rs) {
       if (rs[0].error || rs[1].error) { $("tvBody").innerHTML = '<p class="msg err">Couldn\'t load this team. Try again.</p>'; return; }
       var evs = {}, mineRes = {};
-      (rs[0].data || []).forEach(function (x) { if (x.events) evs[x.events.id] = { ev: x.events, tentative: x.tentative }; });
+      (rs[0].data || []).forEach(function (x) { if (x.events) evs[x.events.id] = { ev: x.events, tentative: x.tentative, onSched: true }; });
       (rs[1].data || []).forEach(function (r) {
         if (!r.events || r.status === "rejected") return;
         if (!evs[r.event_id]) evs[r.event_id] = { ev: r.events, tentative: false };
@@ -335,13 +403,14 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var best = scores.slice().sort(function (a, b) { return b.score - a.score; })[0];
     $("tvStats").innerHTML = '<div><small>Season average</small><b>' + (avg == null ? "—" : fmt(avg)) + '</b></div>' +
       '<div><small>Best score</small><b>' + (best ? fmt(best.score) : "—") + '</b></div>';
-    if (!list.length) { $("tvBody").innerHTML = '<p class="hint">No comps on the schedule for this team yet. Adding your schedule and scores is coming next.</p>'; return; }
+    if (!list.length) { $("tvBody").innerHTML = '<p class="hint">No comps on the schedule for this team yet. Add them below.</p>'; return; }
     var nextDone = false;
     $("tvBody").innerHTML = list.map(function (x) {
       var ev = x.ev, mr = mineRes[ev.id], past = (ev.end_date || ev.start_date || "9999") < now, tag = "";
       if (mr) tag = '<span class="tag done">' + (mr.place ? ord(mr.place) : "Done") + '</span>';
       else if (!past && !nextDone) { nextDone = true; tag = '<span class="tag">Next up</span>'; }
       if (x.tentative) tag += '<span class="tag">Tentative</span>';
+      var rm = (!mr && x.onSched) ? '<button class="link inline del" type="button" data-unsched="' + ev.id + '" style="font-size:14px">Remove from schedule</button>' : '';
       var h = '<div class="comp"><h3>' + esc(ev.name) + tag + '</h3><p class="when">' + esc([when(ev), ev.city].filter(Boolean).join(" · ")) + '</p>';
       if (mr) {
         var rows = field.filter(function (f) { return f.event_id === ev.id && f.division === mr.division; });
@@ -353,6 +422,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         }).join("") + '</table>';
       }
       else if (past) h += '<p class="hint" style="margin:0">No score on file for this one yet.</p>';
+      if (rm) h += '<p style="margin:4px 0 0">' + rm + '</p>';
       return h + '</div>';
     }).join("");
   }
@@ -526,6 +596,154 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var label = m.closest("li").querySelector("b").textContent;
       merge(keepId, +m.dataset.mergein, label).then(function (ok) { if (ok) m.closest("li").remove(); else m.disabled = false; });
     }
+  });
+
+  /* ---------- Parents: add a score or a comp ---------- */
+  var evCache = null;
+  function closeForms() { ["scoreForm", "compForm"].forEach(function (f) { $(f).hidden = true; }); $("tvActions").hidden = false; }
+  function loadEvents() {
+    if (evCache) return Promise.resolve(evCache);
+    return fetchAll(function () { return db.from("events").select("id, name, city, start_date, end_date, status").eq("season", SEASON).order("start_date"); })
+      .then(function (rows) { evCache = rows; return rows; });
+  }
+  function fillSelect(sel, rows, past) {
+    var now = today();
+    var list = rows.filter(function (e) { var d = e.end_date || e.start_date; return !d || (past ? d <= now : d >= now); });
+    if (past) list = list.slice().reverse();
+    sel.innerHTML = '<option value="">Choose…</option>' + list.map(function (e) {
+      return '<option value="' + e.id + '">' + esc(e.name) + (e.start_date ? " (" + when(e) + ")" : "") + (e.status === "pending" ? " · waiting for approval" : "") + "</option>";
+    }).join("") + '<option value="new">Not listed. Add it</option>';
+  }
+  function newEvent(prefix) {
+    var name = $(prefix + "Name").value.trim().replace(/\s+/g, " "), start = $(prefix + "Start").value, end = $(prefix + "End").value || start;
+    if (name.length < 4) return Promise.reject({ message: "Enter the competition's name." });
+    if (!start) return Promise.reject({ message: "Enter the first day of the competition." });
+    if (end < start) return Promise.reject({ message: "The last day can't be before the first day." });
+    return db.from("events").insert({ name: name, city: $(prefix + "City").value.trim() || null, start_date: start, end_date: end, season: SEASON, status: "pending" })
+      .select("id, name, city, start_date, end_date, status").single().then(function (r) { if (r.error) throw r.error; evCache = null; return r.data.id; });
+  }
+  function fsay(id, t, kind) { var m = $(id); m.textContent = t; m.className = "msg " + (kind || "err"); m.hidden = !t; }
+  function openForm(which) {
+    closeForms(); $("tvActions").hidden = true; $(which).hidden = false;
+    var row = mine.filter(function (x) { return x.team_id === curTeam; })[0];
+    if (which === "scoreForm") {
+      ["sfPlace", "sfScore", "sfNote", "sfName", "sfCity", "sfStart", "sfEnd"].forEach(function (k) { $(k).value = ""; });
+      $("sfPhoto").value = ""; $("sfDiv").value = row && row.teams.division || ""; $("sfNew").hidden = true; fsay("sfMsg", "");
+      $("sfEvent").innerHTML = "<option>Loading…</option>";
+      loadEvents().then(function (rows) { fillSelect($("sfEvent"), rows, true); });
+    } else {
+      ["cfName", "cfCity", "cfStart", "cfEnd"].forEach(function (k) { $(k).value = ""; });
+      $("cfTent").checked = false; $("cfNew").hidden = true; fsay("cfMsg", "");
+      $("cfEvent").innerHTML = "<option>Loading…</option>";
+      loadEvents().then(function (rows) { fillSelect($("cfEvent"), rows, false); });
+    }
+    $(which).scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("scoreOpen").onclick = function () { openForm("scoreForm"); };
+  $("compOpen").onclick = function () { openForm("compForm"); };
+  $("scoreCancel").onclick = closeForms;
+  $("compCancel").onclick = closeForms;
+  $("sfEvent").onchange = function () { $("sfNew").hidden = this.value !== "new"; };
+  $("cfEvent").onchange = function () { $("cfNew").hidden = this.value !== "new"; };
+
+  $("scoreForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var sel = $("sfEvent").value, place = $("sfPlace").value.trim(), score = $("sfScore").value.trim().replace(",", "."), photo = $("sfPhoto").files[0];
+    if (!sel) { fsay("sfMsg", "Choose the competition."); return; }
+    if (!place && !score) { fsay("sfMsg", "Enter your place, your score, or both."); return; }
+    if (place && !(+place >= 1 && +place <= 99 && Math.floor(+place) === +place)) { fsay("sfMsg", "Place should be a whole number, like 2."); return; }
+    if (score && !(+score > 0 && +score <= 200)) { fsay("sfMsg", "That score doesn't look right. Use the number from the results, like 96.25."); return; }
+    if (photo && photo.size > 10 * 1024 * 1024) { fsay("sfMsg", "That photo is too big. Use one under 10 MB, or a screenshot."); return; }
+    var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; fsay("sfMsg", "Sending…", "ok");
+    var teamId = curTeam;
+    (sel === "new" ? newEvent("sf") : Promise.resolve(+sel)).then(function (eventId) {
+      var up = Promise.resolve(null);
+      if (photo) {
+        var ext = (photo.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "jpg";
+        var path = uid + "/" + Date.now() + "-" + teamId + "." + ext;
+        up = db.storage.from("score-photos").upload(path, photo, { contentType: photo.type || "image/jpeg" }).then(function (r) { if (r.error) throw { message: "The photo didn't upload. Try again, or send it without one." }; return path; });
+      }
+      return up.then(function (path) {
+        return db.from("results").insert({ event_id: eventId, team_id: teamId, division: $("sfDiv").value.trim() || null, place: place ? +place : null, score: score ? +score : null,
+          note: $("sfNote").value.trim() || null, photo_path: path, source: "parent", status: "pending" });
+      });
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      closeForms(); openTeam(teamId);
+      setTimeout(function () { fsay("sfMsg", ""); }, 0);
+    }).catch(function (err) { fsay("sfMsg", (err && err.message) || "That didn't send. Try again."); })
+      .finally(function () { btn.disabled = false; });
+  });
+
+  $("compForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var sel = $("cfEvent").value; if (!sel) { fsay("cfMsg", "Choose the competition."); return; }
+    var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; fsay("cfMsg", "Adding…", "ok");
+    var teamId = curTeam;
+    (sel === "new" ? newEvent("cf") : Promise.resolve(+sel)).then(function (eventId) {
+      return db.from("team_events").upsert({ team_id: teamId, event_id: eventId, tentative: $("cfTent").checked }, { onConflict: "team_id,event_id" });
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      closeForms(); openTeam(teamId);
+    }).catch(function (err) { fsay("cfMsg", (err && err.code === "42501") ? "Only parents following this team can change its schedule." : ((err && err.message) || "That didn't save. Try again.")); })
+      .finally(function () { btn.disabled = false; });
+  });
+
+  $("tvBody").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-unsched]"); if (!b || !curTeam) return;
+    if (!confirm("Remove this comp from the team's schedule for everyone?")) return;
+    b.disabled = true;
+    db.from("team_events").delete().eq("team_id", curTeam).eq("event_id", +b.dataset.unsched).then(function () { openTeam(curTeam); });
+  });
+
+  /* ---------- Admin: review submissions ---------- */
+  function rsay(t, kind) { var m = $("revMsg"); m.textContent = t; m.className = "msg " + (kind || "ok"); m.hidden = !t; }
+  function loadReview() {
+    $("revList").innerHTML = '<li class="empty">Loading…</li>'; rsay("");
+    Promise.all([
+      db.from("results").select("id, place, score, division, note, photo_path, submitted_by, created_at, events(name, start_date, end_date, status), teams(name, gyms(name))").eq("status", "pending").order("created_at"),
+      db.from("events").select("id, name, city, start_date, end_date, created_by").eq("status", "pending").order("created_at")
+    ]).then(function (rs) {
+      var res = rs[0].data || [], evs = rs[1].data || [];
+      var ids = {}; res.forEach(function (r) { if (r.submitted_by) ids[r.submitted_by] = 1; }); evs.forEach(function (e) { if (e.created_by) ids[e.created_by] = 1; });
+      var idList = Object.keys(ids);
+      return (idList.length ? db.from("profiles").select("id, display_name").in("id", idList) : Promise.resolve({ data: [] })).then(function (pr) {
+        var who = {}; (pr.data || []).forEach(function (p) { who[p.id] = p.display_name || "a parent"; });
+        var html = evs.map(function (e) {
+          return '<li class="rev"><small>New comp from ' + esc(who[e.created_by] || "a parent") + '</small><b>' + esc(e.name) + '</b><small>' + esc([when(e), e.city].filter(Boolean).join(" · ")) + '</small>' +
+            '<div class="btns"><button class="ok-btn" type="button" data-evok="' + e.id + '">Approve comp</button><button class="rm del" type="button" data-evno="' + e.id + '">Delete</button></div></li>';
+        }).join("") + res.map(function (r) {
+          var t = r.teams || {}, ev = r.events || {};
+          return '<li class="rev"><small>Score from ' + esc(who[r.submitted_by] || "a parent") + '</small><b>' + esc((t.gyms ? t.gyms.name + " " : "") + (t.name || "")) + '</b>' +
+            '<small>' + esc(ev.name || "") + (ev.status === "pending" ? " (new comp, approve it too)" : "") + ' · ' + esc(r.division || "no division") + '</small>' +
+            '<p style="margin:6px 0 0"><b>' + (r.place ? ord(r.place) : "No place") + '</b>' + (r.score != null ? " · " + fmt(r.score) : "") + '</p>' +
+            (r.note ? '<p class="small" style="white-space:pre-wrap">' + esc(r.note) + '</p>' : "") +
+            (r.photo_path ? '<button class="link" type="button" data-photo="' + esc(r.photo_path) + '">See photo</button>' : '<p class="small">No photo.</p>') +
+            '<div class="btns"><button class="ok-btn" type="button" data-resok="' + r.id + '">Approve</button><button class="rm del" type="button" data-resno="' + r.id + '">Reject</button></div></li>';
+        }).join("");
+        $("revList").innerHTML = html || '<li class="empty">Nothing waiting. You\'re all caught up.</li>';
+      });
+    }).catch(function () { $("revList").innerHTML = '<li class="empty">Couldn\'t load. Try again.</li>'; });
+  }
+  $("revLoad").onclick = loadReview;
+  $("revList").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var d = b.dataset, li = b.closest("li"), q = null, done = "";
+    if (d.photo) {
+      db.storage.from("score-photos").createSignedUrl(d.photo, 600).then(function (r) { if (r.data && r.data.signedUrl) window.open(r.data.signedUrl, "_blank", "noopener"); else rsay("Couldn't open that photo.", "err"); });
+      return;
+    }
+    if (d.resok) { q = db.from("results").update({ status: "approved" }).eq("id", +d.resok); done = "Score approved."; }
+    else if (d.resno) { q = db.from("results").update({ status: "rejected" }).eq("id", +d.resno); done = "Score rejected."; }
+    else if (d.evok) { q = db.from("events").update({ status: "approved" }).eq("id", +d.evok); done = "Comp approved."; }
+    else if (d.evno) { if (!confirm("Delete this comp? Any scores and schedule lines that use it go with it.")) return; q = db.from("events").delete().eq("id", +d.evno); done = "Comp deleted."; }
+    if (!q) return;
+    [].forEach.call(li.querySelectorAll("button"), function (x) { x.disabled = true; });
+    q.then(function (r) {
+      if (r.error) { rsay("That didn't save: " + r.error.message, "err"); [].forEach.call(li.querySelectorAll("button"), function (x) { x.disabled = false; }); return; }
+      li.remove(); evCache = null; rsay(done);
+      if (!$("revList").children.length) $("revList").innerHTML = '<li class="empty">Nothing waiting. You\'re all caught up.</li>';
+    });
   });
 
   $("addOpen").onclick = openPicker;
