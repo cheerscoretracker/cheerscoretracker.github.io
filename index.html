@@ -23,7 +23,12 @@ try { if (localStorage.getItem("cst-ok") === CST_KEY) document.documentElement.c
 <meta name="theme-color" content="#1b1a33">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect width="64" height="64" rx="14" fill="#1b1a33"/%3E%3Cpath d="M32 9l6.2 13.4 14.6 1.7-10.8 10 2.9 14.4L32 41.3l-12.9 7.2 2.9-14.4-10.8-10 14.6-1.7z" fill="#d81b8c"/%3E%3Crect x="14" y="52" width="10" height="4" rx="2" fill="#f5d90a"/%3E%3Crect x="27" y="52" width="10" height="4" rx="2" fill="#f5d90a"/%3E%3Crect x="40" y="52" width="10" height="4" rx="2" fill="#f5d90a"/%3E%3C/svg%3E">
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABmJLR0QA/wD/AP+gvaeTAAADP0lEQVRYhb2XX0xTZxjGf+9pSw6t1RYmVRoJmWCdOqNy5Z9ETdzVpomKJi7TC71fsizTuOxi3m53m1cSL4xb1BtjwoWJCTo3b9YMgn8ho7ppSqsWHFgoFKGvF1hW4Rx6OCLP1fm+93m+5/n+nfYIJYhE1td4De+XiHwKNAIB5geDQJciv/r9Ay2JRCJfLEjxIRptOoByFgjOk6kduhX2plLt3VMB3phfKg30ntEvxsTmZLKzRyKR9TVejy+xADOfjju9qWCTJ7Q4ehKRXW5GCOCjAg+vKLiRR4LB/L8GIp+5UQPslgZ20+BWjqgcMYCVbsQ+POwjRrOspgLDZQI2GMAiN9pPpJ5qKgljsot6dwEg5Cq6IOwnNtU+KGswXF4gVwG2SpR6lky1VxBkC9GFC3CQj2b0HZI1rgJItLZJrQp+vCyVAMs0wFL81IifGg2wXBaxjg8sB7tHH2kd4rkM81xzZMjxVIbJ6DA5xp0HCGHyo+zkQ0KuZjUdjxjguN7gP0Zn1Cy3YIBRvtI27pJ5Z/Nu+vla2yzNbQMADDHGCb1BXNOuzTt4yjd6nZeM2XJmPYR5JviOm1zjnzmb39Ik3+rvtntfhLfcQBMoP+ifZBljv8TK0QFoJcFP/EUBy/P9FhxdQ0W5wANH5gDnuOvI3HEAgBhVjgPE1Dl3DgGqnQeYA9dxgAYJz+jLMEKGkRn9jRZcO5Q9hEWsLtmCUca5oj38wn0KFNgrq/ictQTwTXLV+Qo4ChAWkyoqKaC06WPO0MmLkplf1C6u8ojDrGOPNBIWk2qtpN9idabDszhY+3050kYiLBGTU3qLVnoYsbjbeSaIk+YmTwiLySB5kmTLBrD9MSqFH2/ZF4pbjfHmo2FWzNXcqUbgpRfRTlS2WxEunn7MprW5qfYf8QDHTtSxc/MQP59KUuGbXLz8mMGx4yuI3/bbaqyg8NBQNc7bziL39t8s05w0HM4ZqP5fE1EqzcKsGpsVaBXY4Y3WZjuAj22Z7weDCg0G/DaOeJqB/gU0V1E9mkq19xkAvb3xvxW2AV0LYD4oqs3JdMdlAE+xN5tN99XVVbWMjHqeCYRAgoA5T6ZDwD2BFoUvetMd7cXCa9RzD3JiE/euAAAAAElFTkSuQmCC">
-<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0BAMAAADP4xsBAAAAGFBMVEX////v7/H12Qp+dkvYG4yfG3FPGksbGjPbYqFOAAAFDElEQVR42u2bT28bRRjGn3ntcuGytlO4obXLB7AD4uxIgXMq8QEiwRFufA0+AAJUvkE4t4HkzKHpjQNC8YWqakN3LvxRY3s42Lv2emd35p15V20i5uDEa/s3zz7zzjszu7MK5aL69yYJ+CVbPL7UO6jyu/1DBJf5zxf16MGnCWLK8wd16MHniCzz77dM6UiSQeNf/7WgBcgAvfekilZfQqK8/fezopqc/BFkyifJLvruVAiNz3YMUV9IkUG5JWvV70CufJxsozvHgmh1fxu9B8lyN9mg1bEoei2bpJ0GgH6BVkfC6O44R1MijMZBjt6TJuOtZIUWbkQAwNEKTfJkDFbovRbQ3QQgIG0BjRQgqGkb6AOAWrEauANQK1YDKgG1YzVwBMLY/+vLmf93eyDF6OVGMwYbEKcVtWFENroc/2acLyfEYBuA4UjKSahLlu4xy2qAYXaP0rbQnG5uNCv8iMacVmS1I0N1Vrx4lQ4jQnQhXVw1E62IE9W8Hkm8VuS0I3ETyLIFtC6Jl0SbnSoE0Ut2ZiWmHwxH3gD0Ji95ZyjitqJ/OxInN1X+FUFr6wmIo7UoellTjQDatIee1Z5CNFrXnkIs2jRUFIlehsz9iO+HryOvG73bSfw6DQW0omc7EjM3MTKUe+aeZdXzXz5Oes5FULfZ46zGVpNlQE8lvRB0ZnTm9OllE74biN3GK7s7XR9rXQGUZVBJr+dCv+SCc7zuuYJviKgrcE3o0MtnKnV3mZGQaAtaBV3FsCwSyad+jzL0yiEhsm0tRBCRPfTMfHzZ1rCiumuL0aJr8vWERx4k/mhev6kxkBhn6N9bmtAc2XWtToiW3WcOu/5Xd2pDlbha/NMZscV4twohUvYwYIrjJ7shlAhxsodBEzMf2U3xT+zUUKp9EjqdHIb2Fjfa1d2bLSNEyO5HzK+bZTvamRAuux+1KlBNHyZiFz7ZYzFzgcRYLL0+dIuG6OBTuqWqb6QhJuKcbqXqm2mIjsgwt1L1jTTEuObzOu6KWWkapnUrqtUIuJf4q/ZHq1ECYJTIoMtrliSXLmGItsyI1b5v9PmqHqRec+oA1f2tsKOhgOoC3S9NKzfv4g2hnQlrP401xNS6Wziv49ClmNiJFx1liD2SR0m8IcoOWR+OUl0nz90tyRF79ctSte+IPgd6kDYvdU2wIc0BTMPgOxy671ySXgaiyb1GDzVk4rf98s1bcPyPlkTrG6jadLrpzVO96M5sh+dneRP0DnePqMN1nj3N70mqvam36vlJ0bjZyerv5og5Xf19VNztNC/OLZAl2W6Hnm1XowHgert9ftwcX5crq+qFa51xXrwUtVVmN7YEaMiy2WPu2NdoKpXB4sg5OfcfLMKD77yl4JuRc7NHx3547NxCQZb9B93qBcpp5Uj5/vPU4iOV4gqbBw7KvyqB9ir1d20bYci22ePOzhMC+eta9LRS/4Gtbyjg3eOqUT8VTue/Oi0+zB/Luyoe+frQMsX6Riug81UL8TH/GsTZwwnWXu0OgHkLKfv0GQjARRsdZpVUr+XJr/QKbX4QR5/lQ8GV+JA7y9EL6RR1rYsB7FIY/WAzNr7Q4o2Yo82JeCMWI7qo7FdPttHmO2mnN/MQwSB5rnemOL9IWTI/qYx8s30Z9Le6gv7nt4kE+eHMMl7/JZFcH15YpwJPr1NBcnmW8UekJ+bRRf1t0MH704iR5XfddIdV9dMPeiGC/6w8oP8fojdWGTRaFV8AAAAASUVORK5CYII=">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cheer Scores">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -3371,5 +3376,25 @@ if (VIEWS.includes(startView) && startView !== "season") setView(startView);
 <p class="wrap hint" id="bidKey" style="margin-top:18px">* Bid tags next to team names: <span class="bid tag FP">P</span> Paid bid · <span class="bid tag PP">PP</span> Partial paid bid · <span class="bid tag AL">AL</span> At-large bid · <span class="bid tag WC">WC</span> Wild card bid. Bids are to The Summit or The Youth Summit for the 2026–27 season. See the Bids tab for the full list.</p>
 <footer class="site wrap">© 2026 Heather Natoli · Cheer Score Tracker</footer>
 <script data-goatcounter="https://heathernatoli.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<div id="appHint" hidden style="position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#1b1a33;color:#fff;border-radius:14px;padding:12px 44px 12px 14px;font:600 15px/1.35 'Source Sans 3',system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3)">
+  <span id="appHintText"></span>
+  <button id="appInstall" hidden style="margin-left:8px;background:#d81b8c;color:#fff;border:0;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer">Install</button>
+  <button id="appHintX" aria-label="Close" style="position:absolute;right:8px;top:8px;background:none;border:0;color:#c9c6e0;font-size:22px;line-height:1;cursor:pointer">&times;</button>
+</div>
+<script>
+(function () {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  var seen = false; try { seen = localStorage.getItem('cst-app-hint') === 'no'; } catch (e) {}
+  if (standalone || seen) return;
+  var box = document.getElementById('appHint'), txt = document.getElementById('appHintText'), btn = document.getElementById('appInstall');
+  document.getElementById('appHintX').onclick = function () { box.hidden = true; try { localStorage.setItem('cst-app-hint', 'no'); } catch (e) {} };
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) { txt.innerHTML = 'Get the app: tap <b>Share</b> \u2191 then <b>Add to Home Screen</b>.'; box.hidden = false; }
+  var ev = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; txt.textContent = 'Get Cheer Score Tracker on your phone.'; btn.hidden = false; box.hidden = false; });
+  btn.onclick = function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { box.hidden = true; ev = null; }); };
+})();
+</script>
 </body>
 </html>
