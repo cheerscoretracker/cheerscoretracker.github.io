@@ -248,18 +248,18 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
 
   <section class="card" style="margin-bottom:16px">
     <h3>Your division this season</h3>
-    <p class="hint" style="margin-bottom:8px">L2 Youth Flex D2 teams with scores so far in 2026–27, ranked by season average. "Faced you" means they've been in your division at a competition.</p>
+    <p class="hint" style="margin-bottom:8px"><span class="divText"></span> teams with scores so far in 2026–27, ranked by season average. "Faced you" means they've been in your division at a competition.</p>
     <div class="tablewrap" style="border:0"><table id="field"></table></div>
     <button type="button" class="chip-btn" id="fieldMore" style="margin-top:10px" aria-expanded="false"></button>
-    <p class="hint" style="margin:8px 0 0;font-size:13px">Medium or Small shows when an event split the division by size. Youth Summit bids won so far are shown next to the name (PP Partial Paid, AL At-Large, WC Wild Card).</p>
+    <p class="hint" style="margin:8px 0 0;font-size:13px">Medium or Small shows when an event split the division by size. <span class="eosName"></span> bids won so far are shown next to the name (PP Partial Paid, AL At-Large, WC Wild Card).</p>
   </section>
 
   <h3>Your season</h3>
   <p class="hint">Each competition on your schedule, with how you did there last season and who was in your division.</p>
   <div class="sched" id="sched"></div>
 
-  <section class="card" style="margin-top:16px">
-    <h3>Apple Crush history</h3>
+  <section class="card" style="margin-top:16px" id="histCard">
+    <h3><span class="shortName"></span> history</h3>
     <div class="tablewrap" style="border:0"><table id="hist"></table></div>
   </section>
 
@@ -328,7 +328,7 @@ const SCHEDULE = [
     result: "3rd · 91.41 (L2 Youth Flex D2 Medium)",
     field: ["1st · Carolina Spirit Athletics Aqua Sharks · 94.80", "2nd · Python All Stars Balled Pythons · 91.59", "3rd · Crush Athletics Apple Crush · 91.41"],
     note: "In finals Apple Crush had 1.5 in deductions. Without them, that finals performance score would have been 93.00 instead of 91.50." },
-  { name: "JAMfest Cheer Super Nationals", city: "Indianapolis, IN", start: "2027-01-16", end: "2027-01-17",
+  { name: "JAMfest Cheer Super Nationals", short: "JAMfest", city: "Indianapolis, IN", start: "2027-01-16", end: "2027-01-17",
     last: "Last season Apple Crush was 5th here with 94.98 (L2 Youth D2 Small).",
     field: ["Last season's L2 Youth Flex D2 Medium entries: Gold Medal Gems Smoky Quartz, RNR Roar", "RNR Roar went on to finish 2nd at the Youth Summit (97.62)."] },
   { name: "CHEERSPORT Nationals", city: "Atlanta, GA", start: "2027-02-11", end: "2027-02-15",
@@ -344,6 +344,8 @@ const SCHEDULE = [
             "Every team in last year's top 6 scored 95.9 or higher."] }
 ];
 
+const CFG = { city: "Rossville, GA", divText: "L2 Youth Flex D2", shortName: "Apple Crush", eosName: "Youth Summit",
+  bidText: "Wild Card", bidNote: "bid won Nov 22", bestLabel: r => "Nashville, " + ordinal(r[3]) };
 /* ======================= HELPERS ======================= */
 const fmt = n => n.toFixed(2);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -351,7 +353,7 @@ function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n 
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const d = s => new Date(s + "T12:00:00");
 const short = s => { const x = d(s); return MON[x.getMonth()] + " " + x.getDate(); };
-const bidPill = c => c ? ` <span class="bid tag ${c}" title="Youth Summit bid: ${BID_NAMES[c]}">${c}</span>` : "";
+const bidPill = c => c ? ` <span class="bid tag ${c}" title="${CFG.eosName} bid: ${BID_NAMES[c]}">${c}</span>` : "";
 
 /* ======================= HEADLINE ======================= */
 const mine = R27.filter(r => r[0] === OURS);
@@ -359,24 +361,28 @@ const avg = mine.reduce((a, r) => a + r[4], 0) / mine.length;
 const best = Math.max(...mine.map(r => r[4]));
 const next = SCHEDULE.find(c => c.start && d(c.end || c.start) >= TODAY);
 const days = next ? Math.max(0, Math.ceil((d(next.start) - TODAY) / 86400000)) : null;
-document.getElementById("teamTitle").textContent = "Crush Athletics Apple Crush";
-document.getElementById("teamSub").textContent = DIV + " · Rossville, GA";
+document.getElementById("teamTitle").textContent = OURS;
+document.getElementById("teamSub").textContent = DIV + " · " + CFG.city;
+document.querySelectorAll(".divText").forEach(e => e.textContent = CFG.divText);
+document.querySelectorAll(".eosName").forEach(e => e.textContent = CFG.eosName);
+document.querySelectorAll(".shortName").forEach(e => e.textContent = CFG.shortName);
+const bestRow = mine.reduce((a, r) => r[4] > a[4] ? r : a, mine[0]);
 document.getElementById("head").innerHTML = `
-  <div class="stat"><span>Next up</span><b style="font-size:22px">${next ? esc(next.name.replace(" Cheer Super Nationals", "")) : "—"}</b><small>${next ? short(next.start) + "–" + d(next.end).getDate() + " · " + esc(next.city) : ""}</small></div>
+  <div class="stat"><span>Next up</span><b style="font-size:22px">${next ? esc(next.short || next.name) : "—"}</b><small>${next ? short(next.start) + "–" + (d(next.end).getMonth() !== d(next.start).getMonth() ? short(next.end) : d(next.end).getDate()) + " · " + esc(next.city) : ""}</small></div>
   <div class="stat"><span>Days to go</span><b>${days ?? "—"}</b></div>
-  <div class="stat"><span>Season avg</span><b>${fmt(avg)}</b><small>${mine.length} comps</small></div>
-  <div class="stat"><span>Season best</span><b>${fmt(best)}</b><small>Nashville, 1st</small></div>
-  <div class="stat"><span>Youth Summit</span><b style="font-size:22px">Wild Card</b><small>bid won Nov 22</small></div>`;
+  <div class="stat"><span>Season avg</span><b>${fmt(avg)}</b><small>${mine.length} comp${mine.length === 1 ? "" : "s"}</small></div>
+  <div class="stat"><span>Season best</span><b>${fmt(best)}</b><small>${esc(CFG.bestLabel(bestRow))}</small></div>
+  <div class="stat"><span>${esc(CFG.eosName)}</span><b style="font-size:22px">${esc(CFG.bidText)}</b><small>${esc(CFG.bidNote)}</small></div>`;
 
 /* ======================= DIVISION FIELD ======================= */
 const byTeam = {};
 R27.forEach(r => (byTeam[r[0]] = byTeam[r[0]] || []).push(r));
-const facedDates = new Set(mine.map(r => r[1] + r[2]));
+const ourSize = {}; mine.forEach(r => ourSize[r[1] + r[2]] = r[5]);
 const rows = Object.entries(byTeam).map(([team, rs]) => {
   rs.sort((a, b) => a[1].localeCompare(b[1]));
   const a = rs.reduce((s, r) => s + r[4], 0) / rs.length;
   const latest = rs[rs.length - 1];
-  const faced = team !== OURS && rs.some(r => facedDates.has(r[1] + r[2]) && (r[5] === "no size" || r[5] === "M"));
+  const faced = team !== OURS && rs.some(r => (r[1] + r[2]) in ourSize && (r[5] === "no size" || ourSize[r[1] + r[2]] === "no size" || r[5] === ourSize[r[1] + r[2]]));
   const sizes = [...new Set(rs.map(r => r[5]).filter(x => x !== "no size"))].map(x => x === "M" ? "Medium" : "Small").join(", ");
   return { team, a, n: rs.length, latest, faced, sizes };
 }).sort((x, y) => y.a - x.a);
@@ -394,7 +400,7 @@ const ourRank = rows.findIndex(r => r.team === OURS) + 1;
 function setMore(open) {
   fieldT.classList.toggle("collapsed", !open);
   moreBtn.setAttribute("aria-expanded", open);
-  moreBtn.textContent = open ? "Show top " + TOP_N + " only ▴" : "Show all " + rows.length + " teams" + (ourRank > TOP_N ? " (Apple Crush is #" + ourRank + ")" : "") + " ▾";
+  moreBtn.textContent = open ? "Show top " + TOP_N + " only ▴" : "Show all " + rows.length + " teams" + (ourRank > TOP_N ? " (" + CFG.shortName + " is #" + ourRank + ")" : "") + " ▾";
 }
 if (rows.length > TOP_N) { setMore(false); moreBtn.addEventListener("click", () => setMore(fieldT.classList.contains("collapsed"))); } else moreBtn.hidden = true;
 
@@ -404,7 +410,7 @@ document.getElementById("sched").innerHTML = SCHEDULE.map(c => {
   const isNext = !marked && c.start && !c.done && d(c.end || c.start) >= TODAY;
   if (isNext) marked = true;
   const dateBox = c.start
-    ? `<div class="m">${MON[d(c.start).getMonth()]}</div><div class="d">${d(c.start).getDate()}${c.end && c.end !== c.start ? "–" + d(c.end).getDate() : ""}</div><div class="c">${d(c.start).getFullYear()}</div>`
+    ? `<div class="m">${MON[d(c.start).getMonth()]}</div><div class="d">${d(c.start).getDate()}${c.end && c.end !== c.start ? "–" + (d(c.end).getMonth() !== d(c.start).getMonth() ? "<small style=\"font-size:16px\">" + MON[d(c.end).getMonth()] + "</small> " : "") + d(c.end).getDate() : ""}</div><div class="c">${d(c.start).getFullYear()}</div>`
     : `<div class="m">TBA</div><div class="c">Date not posted yet</div>`;
   const status = c.done ? '<span class="status">Done</span>' : isNext ? '<span class="status live">Next up</span>' : c.eos ? '<span class="status">End of season</span>' : '<span class="status">Upcoming</span>';
   return `<div class="comp${isNext ? " next" : ""}">
@@ -420,6 +426,7 @@ document.getElementById("sched").innerHTML = SCHEDULE.map(c => {
 }).join("");
 
 /* ======================= HISTORY ======================= */
+if (!HIST.length) document.getElementById("histCard").hidden = true;
 let lastSeason = null;
 document.getElementById("hist").innerHTML = `<thead><tr><th>Date</th><th>Competition</th><th>Place</th><th class="num">Score</th></tr></thead><tbody>` +
   HIST.map(h => {
