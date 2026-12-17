@@ -310,7 +310,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         ? db.from("results").select("event_id, team_id, division, place, score, source, teams(name, gyms(name))").in("event_id", ids).eq("status", "approved")
         : Promise.resolve({ data: [] });
       var divReq = t.division
-        ? db.from("results").select("team_id, score, teams(name, gyms(name))").eq("division", t.division).eq("status", "approved").limit(3000)
+        ? fetchAll(function () { return db.from("results").select("team_id, score, teams(name, gyms(name))").eq("division", t.division).eq("status", "approved").order("id"); }).then(function (rows) { return { data: rows }; }, function () { return { data: [] }; })
         : Promise.resolve({ data: [] });
       return Promise.all([fieldReq, divReq]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); });
     });
@@ -374,57 +374,84 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   /* ---------- Admin: load a weekly data file ---------- */
   function isay(t, kind) { var m = $("impMsg"); m.textContent = t; m.className = "msg " + (kind || "ok"); m.hidden = !t; }
   function must(r) { if (r.error) throw r.error; return r.data || []; }
-  function importData(d) {
-    var gyms = {}, teams = {}, events = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0 };
-    var key = function (g, t) { return g + "|" + t; };
+  // Supabase hands back at most 1,000 rows per request, so read in pages
+  function fetchAll(make) {
+    var out = [], size = 1000;
+    function next(from) {
+      return make().range(from, from + size - 1).then(function (r) {
+        var rows = must(r); out = out.concat(rows);
+        return rows.length === size ? next(from + size) : out;
+      });
+    }
+    return next(0);
+  }
+  function inChunks(list, size, fn) {
+    var p = Promise.resolve([]), all = [];
+    for (var i = 0; i < list.length; i += size) (function (part) {
+      p = p.then(function () { return fn(part); }).then(function (r) { all = all.concat(must(r)); });
+    })(list.slice(i, i + size));
+    return p.then(function () { return all; });
+  }
+  function importData(d, progress) {
+    var gyms = {}, teams = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0 };
+    var low = function (x) { return String(x).trim().toLowerCase(); };
+    var key = function (g, t) { return low(g) + "|" + low(t); };
     var wantGyms = {}, wantTeams = {};
+    progress = progress || function () {};
     (d.results || []).concat(d.schedule || []).forEach(function (r) {
-      wantGyms[r.gym] = 1;
+      if (!wantGyms[low(r.gym)]) wantGyms[low(r.gym)] = r.gym;
       var k = key(r.gym, r.team); if (!wantTeams[k]) wantTeams[k] = { gym: r.gym, team: r.team, division: r.division || null };
     });
-    return db.from("gyms").select("id, name").limit(5000).then(function (r) {
-      must(r).forEach(function (g) { gyms[g.name] = g.id; });
-      var add = Object.keys(wantGyms).filter(function (g) { return !gyms[g]; }).map(function (g) { return { name: g }; });
-      return add.length ? db.from("gyms").insert(add).select("id, name") : { data: [] };
-    }).then(function (r) {
-      must(r).forEach(function (g) { gyms[g.name] = g.id; n.gyms++; });
-      return db.from("teams").select("id, gym_id, name").eq("season", SEASON).limit(20000);
-    }).then(function (r) {
-      var byId = {}; Object.keys(gyms).forEach(function (g) { byId[gyms[g]] = g; });
-      must(r).forEach(function (t) { teams[key(byId[t.gym_id], t.name)] = t.id; });
-      var add = Object.keys(wantTeams).filter(function (k) { return !teams[k]; }).map(function (k) { var w = wantTeams[k]; return { gym_id: gyms[w.gym], name: w.team, division: w.division, season: SEASON }; });
-      return add.length ? db.from("teams").insert(add).select("id, gym_id, name") : { data: [] };
-    }).then(function (r) {
-      var byId = {}; Object.keys(gyms).forEach(function (g) { byId[gyms[g]] = g; });
-      must(r).forEach(function (t) { teams[key(byId[t.gym_id], t.name)] = t.id; n.teams++; });
-      return db.from("events").select("id, name").eq("season", SEASON).limit(5000);
-    }).then(function (r) {
-      must(r).forEach(function (e) { events[e.name] = e.id; });
-      var add = (d.events || []).filter(function (e) { return !events[e.name]; }).map(function (e) { return { name: e.name, city: e.city || null, start_date: e.start || null, end_date: e.end || e.start || null, season: SEASON, status: "approved" }; });
-      return add.length ? db.from("events").insert(add).select("id, name") : { data: [] };
-    }).then(function (r) {
-      must(r).forEach(function (e) { events[e.name] = e.id; n.events++; });
-      var bad = (d.results || []).concat(d.schedule || []).filter(function (x) { return !events[x.event]; })[0];
+    progress("Checking gyms…");
+    return fetchAll(function () { return db.from("gyms").select("id, name").order("id"); }).then(function (rows) {
+      rows.forEach(function (g) { gyms[low(g.name)] = g.id; gymName[g.id] = low(g.name); });
+      var add = Object.keys(wantGyms).filter(function (g) { return !gyms[g]; }).map(function (g) { return { name: wantGyms[g] }; });
+      progress("Adding " + add.length + " gyms…");
+      return inChunks(add, 500, function (part) { return db.from("gyms").insert(part).select("id, name"); });
+    }).then(function (rows) {
+      rows.forEach(function (g) { gyms[low(g.name)] = g.id; gymName[g.id] = low(g.name); n.gyms++; });
+      progress("Checking teams…");
+      return fetchAll(function () { return db.from("teams").select("id, gym_id, name").eq("season", SEASON).order("id"); });
+    }).then(function (rows) {
+      rows.forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; });
+      var add = Object.keys(wantTeams).filter(function (k) { return !teams[k]; }).map(function (k) { var w = wantTeams[k]; return { gym_id: gyms[low(w.gym)], name: w.team, division: w.division, season: SEASON }; });
+      progress("Adding " + add.length + " teams…");
+      return inChunks(add, 500, function (part) { return db.from("teams").insert(part).select("id, gym_id, name"); });
+    }).then(function (rows) {
+      rows.forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; n.teams++; });
+      return fetchAll(function () { return db.from("events").select("id, name").eq("season", SEASON).order("id"); });
+    }).then(function (rows) {
+      rows.forEach(function (e) { events[low(e.name)] = e.id; });
+      var seen = {}, add = (d.events || []).filter(function (e) { var k = low(e.name); if (events[k] || seen[k]) return false; seen[k] = 1; return true; })
+        .map(function (e) { return { name: e.name, city: e.city || null, start_date: e.start || null, end_date: e.end || e.start || null, season: SEASON, status: "approved" }; });
+      return inChunks(add, 500, function (part) { return db.from("events").insert(part).select("id, name"); });
+    }).then(function (rows) {
+      rows.forEach(function (e) { events[low(e.name)] = e.id; n.events++; });
+      var bad = (d.results || []).concat(d.schedule || []).filter(function (x) { return !events[low(x.event)]; })[0];
       if (bad) throw { message: 'The file mentions a comp that isn\'t in its events list: "' + bad.event + '"' };
-      var ids = {}; (d.results || []).forEach(function (x) { ids[events[x.event]] = 1; }); ids = Object.keys(ids).map(Number);
-      return ids.length ? db.from("results").select("event_id, team_id").eq("source", "public").in("event_id", ids).limit(20000) : { data: [] };
-    }).then(function (r) {
-      var have = {}; must(r).forEach(function (x) { have[x.event_id + "|" + x.team_id] = 1; });
-      var add = (d.results || []).map(function (x) { return { event_id: events[x.event], team_id: teams[key(x.gym, x.team)], division: x.division || null, place: x.place || null, score: x.score == null ? null : x.score, note: x.note || null, source: "public", status: "approved" }; })
+      var ids = {}; (d.results || []).forEach(function (x) { ids[events[low(x.event)]] = 1; }); ids = Object.keys(ids).map(Number);
+      progress("Checking scores already loaded…");
+      return inChunks(ids, 20, function (part) {
+        return fetchAll(function () { return db.from("results").select("event_id, team_id").eq("source", "public").in("event_id", part).order("id"); }).then(function (rows) { return { data: rows }; });
+      });
+    }).then(function (rows) {
+      var have = {}; rows.forEach(function (x) { have[x.event_id + "|" + x.team_id] = 1; });
+      var add = (d.results || []).map(function (x) { return { event_id: events[low(x.event)], team_id: teams[key(x.gym, x.team)], division: x.division || null, place: x.place || null, score: x.score == null ? null : x.score, note: x.note || null, source: "public", status: "approved" }; })
         .filter(function (x) { var k = x.event_id + "|" + x.team_id; if (have[k]) return false; have[k] = 1; return true; });
       n.results = add.length;
-      return add.length ? db.from("results").insert(add) : { data: [] };
-    }).then(function (r) {
-      must(r);
-      var add = (d.schedule || []).map(function (x) { return { team_id: teams[key(x.gym, x.team)], event_id: events[x.event], tentative: !!x.tentative }; });
+      progress("Adding " + add.length + " scores…");
+      return inChunks(add, 500, function (part) { return db.from("results").insert(part); });
+    }).then(function () {
+      var seen = {}, add = (d.schedule || []).map(function (x) { return { team_id: teams[key(x.gym, x.team)], event_id: events[low(x.event)], tentative: !!x.tentative }; })
+        .filter(function (x) { var k = x.team_id + "|" + x.event_id; if (seen[k]) return false; seen[k] = 1; return true; });
       n.schedule = add.length;
-      return add.length ? db.from("team_events").upsert(add, { onConflict: "team_id,event_id" }) : { data: [] };
-    }).then(function (r) { must(r); return n; });
+      return inChunks(add, 500, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id" }); });
+    }).then(function () { return n; });
   }
   $("impGo").onclick = function () {
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
-    f.text().then(function (txt) { return importData(JSON.parse(txt)); }).then(function (n) {
+    f.text().then(function (txt) { return importData(JSON.parse(txt), isay); }).then(function (n) {
       isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + ".");
       $("impFile").value = "";
     }).catch(function (e) { isay("That file didn't load: " + ((e && e.message) || "unknown problem") + ". Nothing else was changed after that point.", "err"); })
