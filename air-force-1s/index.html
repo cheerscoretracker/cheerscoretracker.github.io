@@ -7,6 +7,7 @@
 <script>
 var CST_KEY = "b48b3d40a6d6adbfc8b4dabefd3b3ae51e53c5800b8372f24e47c1b6b3e0516c";
 var CST_STORE = "cst-ok-airforce1s";
+if (/[?&]embed=1/.test(location.search)) document.documentElement.classList.add("embed");
 var CST_EXPIRES = "2026-12-17T22:00:00-05:00";
 var CST_ENDED = Date.now() > new Date(CST_EXPIRES).getTime();
 if (CST_ENDED) document.documentElement.classList.add("ended");
@@ -192,6 +193,8 @@ tr.mine td { background: var(--accent-soft); }
 html:not(.unlocked) body > :not(#gate):not(#ended) { display: none !important; }
 html.unlocked #gate { display: none; }
 html.ended body > :not(#ended) { display: none !important; }
+html.embed body > header, html.embed .testnote, html.embed .fb { display: none !important; }
+html.embed main.wrap { padding-top: 4px; }
 #ended { display: none; }
 html.ended #ended { display: flex; position: fixed; inset: 0; align-items: center; justify-content: center; background: var(--navy, #1d1836); padding: 20px; }
 #ended .box { background: #fff; border-radius: 16px; padding: 28px 24px; max-width: 420px; text-align: center; }
@@ -238,7 +241,7 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
   var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
   var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
   if (hex === CST_KEY) {
-    try { localStorage.setItem(CST_STORE, CST_KEY); } catch (err) {}
+    try { [CST_STORE].concat(window.CST_EXTRA || []).forEach(function (k) { localStorage.setItem(k, CST_KEY); }); } catch (err) {}
     document.documentElement.classList.add("unlocked");
     window.scrollTo(0, 0);
   } else {
