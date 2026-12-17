@@ -150,6 +150,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <h2 id="tvName"></h2>
       <p class="hint" id="tvSub"></p>
       <div class="stats" id="tvStats"></div>
+      <div id="tvDiv"></div>
       <div id="tvBody"></div>
     </section>
 
@@ -290,7 +291,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     closePicker(); $("mineCard").hidden = true; $("addOpen").hidden = true; $("teamView").hidden = false;
     $("tvName").textContent = t.name;
     $("tvSub").textContent = (t.gyms ? t.gyms.name : "") + (t.division ? " · " + t.division : "");
-    $("tvStats").innerHTML = ""; $("tvBody").innerHTML = '<p class="hint">Loading…</p>';
+    divAll = false; $("tvDiv").innerHTML = ""; $("tvStats").innerHTML = ""; $("tvBody").innerHTML = '<p class="hint">Loading…</p>';
     window.scrollTo(0, 0);
     Promise.all([
       db.from("team_events").select("tentative, events(id, name, city, start_date, end_date)").eq("team_id", id),
@@ -308,7 +309,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var fieldReq = ids.length
         ? db.from("results").select("event_id, team_id, division, place, score, source, teams(name, gyms(name))").in("event_id", ids).eq("status", "approved")
         : Promise.resolve({ data: [] });
-      return fieldReq.then(function (fr) { drawTeam(id, evs, mineRes, fr.data || []); });
+      var divReq = t.division
+        ? db.from("results").select("team_id, score, teams(name, gyms(name))").eq("division", t.division).eq("status", "approved").limit(3000)
+        : Promise.resolve({ data: [] });
+      return Promise.all([fieldReq, divReq]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); });
     });
   }
   function drawTeam(id, evs, mineRes, field) {
@@ -319,7 +323,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var best = scores.slice().sort(function (a, b) { return b.score - a.score; })[0];
     $("tvStats").innerHTML = '<div><small>Season average</small><b>' + (avg == null ? "—" : fmt(avg)) + '</b></div>' +
       '<div><small>Best score</small><b>' + (best ? fmt(best.score) : "—") + '</b></div>';
-    if (!list.length) { $("tvBody").innerHTML = '<p class="hint">No comps or scores for this team yet. Adding your schedule and scores is coming next.</p>'; return; }
+    if (!list.length) { $("tvBody").innerHTML = '<p class="hint">No comps on the schedule for this team yet. Adding your schedule and scores is coming next.</p>'; return; }
     var nextDone = false;
     $("tvBody").innerHTML = list.map(function (x) {
       var ev = x.ev, mr = mineRes[ev.id], past = (ev.end_date || ev.start_date || "9999") < now, tag = "";
@@ -340,6 +344,30 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       return h + '</div>';
     }).join("");
   }
+  var divAll = false, divLast = null;
+  function drawDiv(id, division, rows) {
+    divLast = [id, division, rows];
+    var by = {};
+    rows.forEach(function (r) {
+      if (r.score == null || !r.teams) return;
+      var b = by[r.team_id] || (by[r.team_id] = { id: r.team_id, name: (r.teams.gyms ? r.teams.gyms.name + " " : "") + r.teams.name, n: 0, sum: 0, best: 0 });
+      b.n++; b.sum += Number(r.score); b.best = Math.max(b.best, Number(r.score));
+    });
+    var list = Object.keys(by).map(function (k) { return by[k]; });
+    list.forEach(function (b) { b.avg = b.sum / b.n; });
+    list.sort(function (a, b) { return b.avg - a.avg; });
+    if (!list.length) { $("tvDiv").innerHTML = ""; return; }
+    var meAt = -1; list.forEach(function (b, i) { if (b.id === id) meAt = i; });
+    var show = divAll ? list : list.slice(0, 5);
+    if (!divAll && meAt >= 5) show = show.concat([list[meAt]]);
+    $("tvDiv").innerHTML = '<div class="comp" style="padding-bottom:14px"><h3>Your division so far</h3><p class="when">' + esc(division) + " · " + list.length + " team" + (list.length === 1 ? "" : "s") + ' with scores this season · ranked by average</p>' +
+      '<table class="field"><tr><td></td><td class="small">Team</td><td class="small">Avg (comps)</td></tr>' + show.map(function (b) {
+        return '<tr' + (b.id === id ? ' class="us"' : "") + '><td>' + (list.indexOf(b) + 1) + '</td><td>' + esc(b.name) + '</td><td>' + fmt(b.avg) + " (" + b.n + ")</td></tr>";
+      }).join("") + "</table>" +
+      (list.length > 5 ? '<button class="link" type="button" id="divMore">' + (divAll ? "Show top 5" : "Show all " + list.length + " teams") + "</button>" : "") +
+      (meAt < 0 ? '<p class="small">Your team has no scores yet, so it isn\'t ranked.</p>' : "") + "</div>";
+  }
+  $("tvDiv").addEventListener("click", function (e) { if (e.target.id === "divMore" && divLast) { divAll = !divAll; drawDiv.apply(null, divLast); } });
   $("tvBack").onclick = function () { closeTeam(); drawMine(); };
   $("myTeams").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openTeam(+b.dataset.open); });
 
