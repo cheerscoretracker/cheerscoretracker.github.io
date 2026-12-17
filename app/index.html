@@ -164,7 +164,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
 
     <section class="card" id="mergeCard" hidden style="margin-top:14px">
       <h2>Admin: fix duplicate teams</h2>
-      <p class="hint">When the same team got added twice, merge them. Scores, schedules and parents who follow it all move to one team.</p>
+      <p class="hint">When the same team got added twice, merge them. Scores, schedules and parents who follow it move to the kept copy. Check each pair first: two gyms with similar names (like Star Athletics and Star Athletics ATL) are different gyms, so only merge when it's truly the same team.</p>
       <button class="go" id="dupFind" type="button">Find likely duplicates</button>
       <ul class="list" id="dupList"></ul>
       <label for="mergeQ" style="margin-top:18px">Or search for a team by name</label>
@@ -486,8 +486,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       if (r.error) { $("dupList").innerHTML = ""; msay(/function|does not exist|schema cache/i.test(r.error.message) ? "The merge tool isn't set up in the database yet. Run the setup part 2 SQL first." : r.error.message, "err"); return; }
       var rows = r.data || [];
       $("dupList").innerHTML = rows.length ? rows.map(function (d) {
-        return '<li><span><b>' + esc(d.label) + '</b><small>' + d.keep_scores + " + " + d.drop_scores + ' scores</small></span><button class="rm" type="button" data-k="' + d.keep_id + '" data-d="' + d.drop_id + '" data-l="' + esc(d.label) + '">Merge</button></li>';
-      }).join("") + (rows.length > 1 ? '<li><button class="go" type="button" id="dupAll" style="margin-top:6px">Merge all ' + rows.length + '</button></li>' : "") : '<li class="empty">No likely duplicates found.</li>';
+        return '<li><span><small>Keep</small><b>' + esc(d.keep_label) + '</b><small>' + d.keep_scores + ' scores</small><small style="margin-top:6px">Merge in</small><b>' + esc(d.drop_label) + '</b><small>' + d.drop_scores + ' scores</small></span><button class="rm" type="button" data-k="' + d.keep_id + '" data-d="' + d.drop_id + '" data-l="' + esc(d.drop_label) + '">Merge</button></li>';
+      }).join("") : '<li class="empty">No likely duplicates found.</li>';
     });
   };
   $("dupList").addEventListener("click", function (e) {
