@@ -230,7 +230,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
 
     <section class="card" id="adminCard" hidden style="margin-top:14px">
       <h2>Admin: load data</h2>
-      <p class="hint">Choose the data file Claude gives you each week. Loading the same file twice is safe.</p>
+      <p class="hint">Choose the data file Claude gives you. Loading the same file twice is safe.</p>
       <input id="impFile" type="file" accept=".json,application/json">
       <button class="go" id="impGo" type="button">Load file</button>
       <p class="msg ok" id="impMsg" role="status" hidden></p>
@@ -282,7 +282,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (/fetch|network/i.test(t)) return "Can't connect right now. Check your signal and try again.";
     return t || "Something went wrong. Try again.";
   }
-  var SEASON = "2026-27", mine = [], gym = null, uid = null, admin = false, qTimer = null;
+  var PREV = "2025-26", SEASON = "2026-27", mine = [], gym = null, uid = null, admin = false, qTimer = null;
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function psay(text, kind) { var m = $("pmsg"); m.textContent = text; m.className = "msg " + (kind || "err"); m.hidden = !text; }
   function dbErr(e) {
@@ -389,7 +389,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   function today() { var n = new Date(); return n.getFullYear() + "-" + ("0" + (n.getMonth() + 1)).slice(-2) + "-" + ("0" + n.getDate()).slice(-2); }
   function fmt(x) { return x == null ? "" : Number(x).toFixed(2); }
   function closeTeam() { curTeam = null; closeForms(); $("teamView").hidden = true; $("mineCard").hidden = false; }
-  var curTeam = null;
+  var curTeam = null, lastSeason = [];
   function openTeam(id) {
     curTeam = id; closeForms();
     var row = mine.filter(function (x) { return x.team_id === id; })[0]; if (!row) return;
@@ -401,13 +401,15 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     window.scrollTo(0, 0);
     Promise.all([
       db.from("team_events").select("tentative, events(id, name, city, start_date, end_date)").eq("team_id", id),
-      db.from("results").select("event_id, division, place, score, source, status, events(id, name, city, start_date, end_date)").eq("team_id", id)
+      db.from("results").select("event_id, division, place, score, source, status, events!inner(id, name, city, start_date, end_date, season)").eq("team_id", id),
+      db.from("results").select("division, place, score, events!inner(name, start_date, season)").eq("team_id", id).eq("status", "approved").eq("events.season", PREV)
     ]).then(function (rs) {
+      lastSeason = rs[2].data || [];
       if (rs[0].error || rs[1].error) { $("tvBody").innerHTML = '<p class="msg err">Couldn\'t load this team. Try again.</p>'; return; }
       var evs = {}, mineRes = {};
       (rs[0].data || []).forEach(function (x) { if (x.events) evs[x.events.id] = { ev: x.events, tentative: x.tentative, onSched: true }; });
       (rs[1].data || []).forEach(function (r) {
-        if (!r.events || r.status === "rejected") return;
+        if (!r.events || r.status === "rejected" || (r.events.season && r.events.season !== SEASON)) return;
         if (!evs[r.event_id]) evs[r.event_id] = { ev: r.events, tentative: false };
         if (!mineRes[r.event_id] || r.status === "approved") mineRes[r.event_id] = r;
       });
@@ -416,9 +418,9 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         ? db.from("results").select("event_id, team_id, division, place, score, source, teams(name, gyms(name))").in("event_id", ids).eq("status", "approved")
         : Promise.resolve({ data: [] });
       var divReq = t.division
-        ? fetchAll(function () { return db.from("results").select("team_id, score, teams(name, gyms(name))").eq("division", t.division).eq("status", "approved").order("id"); }).then(function (rows) { return { data: rows }; }, function () { return { data: [] }; })
+        ? fetchAll(function () { return db.from("results").select("team_id, score, teams(name, gyms(name)), events!inner(season)").eq("division", t.division).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (rows) { return { data: rows }; }, function () { return { data: [] }; })
         : Promise.resolve({ data: [] });
-      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); loadMatchups(id, t.division, mineRes); });
+      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); drawLast(); loadMatchups(id, t.division, mineRes); });
     });
   }
   function drawTeam(id, evs, mineRes, field) {
@@ -451,7 +453,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       }
       else if (past) h += '<p class="hint" style="margin:0">No score on file for this one yet.</p>';
       if (rm) h += '<p style="margin:4px 0 0">' + rm + '</p>';
-      if (!mr && !past) h += '<div class="mu" data-mu="' + ev.id + '"></div>';
+      if (!mr && !past) h += '<div class="mu" data-mu="' + ev.id + '" data-name="' + esc(ev.name) + '"></div>';
       return h + '</div>';
     }).join("");
   }
@@ -479,6 +481,17 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       (meAt < 0 ? '<p class="small">Your team has no scores yet, so it isn\'t ranked.</p>' : "") + "</div>";
   }
   $("tvDiv").addEventListener("click", function (e) { if (e.target.id === "divMore" && divLast) { divAll = !divAll; drawDiv.apply(null, divLast); } });
+  function drawLast() {
+    var old = $("tvLast"); if (old) old.remove();
+    if (!lastSeason.length) return;
+    var rows = lastSeason.slice().sort(function (a, b) { return String(a.events.start_date).localeCompare(String(b.events.start_date)); });
+    var sc = rows.filter(function (r) { return r.score != null; }), avg = sc.length ? sc.reduce(function (a, r) { return a + Number(r.score); }, 0) / sc.length : null;
+    var div = document.createElement("div"); div.id = "tvLast"; div.className = "comp";
+    div.innerHTML = '<h3>Last season (2025–26)</h3><p class="when">' + rows.length + " comp" + (rows.length === 1 ? "" : "s") + (avg != null ? " · average " + fmt(avg) : "") + '</p><table class="field">' +
+      rows.map(function (r) { return "<tr><td>" + (r.place ? ord(r.place) : "") + "</td><td>" + esc(r.events.name) + "<br><small>" + esc(r.division || "") + "</small></td><td>" + fmt(r.score) + "</td></tr>"; }).join("") + "</table>";
+    $("tvBody").appendChild(div);
+  }
+
   /* ---------- Matchups: who else in your division is going ---------- */
   function loadMatchups(id, division, mineRes) {
     var boxes = [].slice.call($("tvBody").querySelectorAll("[data-mu]"));
@@ -494,9 +507,18 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       });
       var ids = Object.keys(tids).map(Number);
       var resReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
-        return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score").in("team_id", part).eq("status", "approved").order("id"); }).then(function (r) { return { data: r }; });
+        return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (r) { return { data: r }; });
       }) : Promise.resolve([]);
-      return Promise.all([resReq, loadBids()]).then(function (r2) {
+      // teams in this division that went to the same comp last season
+      var names = boxes.map(function (b) { return b.dataset.name; }).filter(Boolean);
+      var lastReq = names.length ? db.from("events").select("id, name").eq("season", PREV).in("name", names).then(function (er) {
+        var evs = er.data || []; if (!evs.length) return [];
+        var nameOf = {}; evs.forEach(function (e) { nameOf[e.id] = e.name; });
+        return fetchAll(function () { return db.from("results").select("event_id, place, score, teams!inner(id, name, division, gyms(name))").in("event_id", evs.map(function (e) { return e.id; })).eq("teams.division", division).eq("status", "approved").order("id"); })
+          .then(function (rows2) { return rows2.map(function (r) { r.ename = nameOf[r.event_id]; return r; }); });
+      }).catch(function () { return []; }) : Promise.resolve([]);
+      return Promise.all([resReq, loadBids(), lastReq]).then(function (r2) {
+        var lastRows = r2[2] || [];
         var res = r2[0], stats = {}, mineByEv = {};
         res.forEach(function (r) {
           if (r.team_id === id) { mineByEv[r.event_id] = r; return; }
@@ -511,7 +533,14 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
             return { x: x, avg: st.n ? st.sum / st.n : null, n: st.n, best: st.best, w: w, l: l };
           });
           list.sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); });
+          var going = {}; list.forEach(function (m) { going[m.x.t.id] = 1; });
+          var likely = lastRows.filter(function (r) { return r.ename === box.dataset.name && r.teams.id !== id && !going[r.teams.id]; });
+          var likelyHtml = likely.length ? '<p class="small" style="margin:10px 0 4px"><b>Went last year</b> · likely back, not confirmed</p><table class="field">' + likely.sort(function (a, b) { return (a.place || 99) - (b.place || 99); }).map(function (r) {
+            var st = stats[r.teams.id];
+            return "<tr><td></td><td>" + esc((r.teams.gyms ? r.teams.gyms.name + " " : "") + r.teams.name) + bidPills(r.teams.id) + "<br><small>Last year here: " + (r.place ? ord(r.place) : "competed") + (r.score != null ? ", " + fmt(r.score) : "") + "</small></td><td>" + (st && st.n ? fmt(st.sum / st.n) : "—") + "</td></tr>";
+          }).join("") + "</table>" : "";
           if (!list.length) {
+            if (likelyHtml) { box.innerHTML = '<p class="small" style="margin:6px 0 0">No other ' + esc(division) + ' teams have added this comp yet.</p>' + likelyHtml; return; }
             box.innerHTML = '<p class="small" style="margin:6px 0 0">No other ' + esc(division) + ' teams have added this comp yet. This fills in as more parents add their schedules.</p>';
             return;
           }
@@ -520,7 +549,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
               var t = m.x.t, h2h = (m.w || m.l) ? '<br><small>Head to head: you ' + m.w + "–" + m.l + "</small>" : "";
               return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + h2h + "</td><td>" +
                 (m.avg == null ? "—" : fmt(m.avg) + "<br><small>(" + fmt(m.best) + ")</small>") + "</td></tr>";
-            }).join("") + "</table>";
+            }).join("") + "</table>" + likelyHtml;
         });
       });
     }).catch(function () { boxes.forEach(function (b) { b.innerHTML = ""; }); });
@@ -551,6 +580,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     return p.then(function () { return all; });
   }
   function importData(d, progress) {
+    var SEAS = d.season || SEASON;
     var gyms = {}, teams = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0, bids: 0 };
     var low = function (x) { return String(x).trim().toLowerCase(); };
     var key = function (g, t) { return low(g) + "|" + low(t); };
@@ -569,19 +599,21 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).then(function (rows) {
       rows.forEach(function (g) { gyms[low(g.name)] = g.id; gymName[g.id] = low(g.name); n.gyms++; });
       progress("Checking teams…");
-      return fetchAll(function () { return db.from("teams").select("id, gym_id, name").eq("season", SEASON).order("id"); });
+      return fetchAll(function () { return db.from("teams").select("id, gym_id, name, season").in("season", SEAS === SEASON ? [SEASON] : [SEAS, SEASON]).order("id"); });
     }).then(function (rows) {
-      rows.forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; });
-      var add = Object.keys(wantTeams).filter(function (k) { return !teams[k]; }).map(function (k) { var w = wantTeams[k]; return { gym_id: gyms[low(w.gym)], name: w.team, division: w.division, season: SEASON }; });
+      // a team that also exists this season keeps one row, so its history stays together
+      rows.filter(function (t) { return t.season !== SEASON; }).concat(rows.filter(function (t) { return t.season === SEASON; }))
+        .forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; });
+      var add = Object.keys(wantTeams).filter(function (k) { return !teams[k]; }).map(function (k) { var w = wantTeams[k]; return { gym_id: gyms[low(w.gym)], name: w.team, division: w.division, season: SEAS }; });
       progress("Adding " + add.length + " teams…");
       return inChunks(add, 500, function (part) { return db.from("teams").insert(part).select("id, gym_id, name"); });
     }).then(function (rows) {
       rows.forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; n.teams++; });
-      return fetchAll(function () { return db.from("events").select("id, name").eq("season", SEASON).order("id"); });
+      return fetchAll(function () { return db.from("events").select("id, name").eq("season", SEAS).order("id"); });
     }).then(function (rows) {
       rows.forEach(function (e) { events[low(e.name)] = e.id; });
       var seen = {}, add = (d.events || []).filter(function (e) { var k = low(e.name); if (events[k] || seen[k]) return false; seen[k] = 1; return true; })
-        .map(function (e) { return { name: e.name, city: e.city || null, start_date: e.start || null, end_date: e.end || e.start || null, season: SEASON, status: "approved" }; });
+        .map(function (e) { return { name: e.name, city: e.city || null, start_date: e.start || null, end_date: e.end || e.start || null, season: SEAS, status: "approved" }; });
       return inChunks(add, 500, function (part) { return db.from("events").insert(part).select("id, name"); });
     }).then(function (rows) {
       rows.forEach(function (e) { events[low(e.name)] = e.id; n.events++; });
@@ -631,14 +663,14 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       return inChunks(Object.keys(newGyms).map(function (g) { return { name: newGyms[g] }; }), 500, function (part) { return db.from("gyms").insert(part).select("id, name"); })
         .then(function (rows) {
           rows.forEach(function (g) { gyms[low(g.name)] = g.id; gymName[g.id] = low(g.name); n.gyms++; });
-          var add = Object.keys(newTeams).map(function (k) { var x = newTeams[k]; return { gym_id: gyms[low(x.gym)], name: x.team, division: x.division || null, season: SEASON }; });
+          var add = Object.keys(newTeams).map(function (k) { var x = newTeams[k]; return { gym_id: gyms[low(x.gym)], name: x.team, division: x.division || null, season: SEAS }; });
           return inChunks(add, 500, function (part) { return db.from("teams").insert(part).select("id, gym_id, name"); });
         }).then(function (rows) {
           rows.forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; n.teams++; });
           d.bids.forEach(function (x) { if (!x._id && x.gym && x.team) x._id = teams[key(x.gym, x.team)] || null; });
         });
     }).then(function () {
-      var seen = {}, add = (d.bids || []).map(function (x) { return { team_id: x._id, eos: x.eos, bid_type: x.type, division: x.division || null, event_name: x.event || null, awarded_on: x.date || null, season: SEASON }; })
+      var seen = {}, add = (d.bids || []).map(function (x) { return { team_id: x._id, eos: x.eos, bid_type: x.type, division: x.division || null, event_name: x.event || null, awarded_on: x.date || null, season: SEAS }; })
         .filter(function (x) { var k = x.team_id + "|" + x.eos; if (!x.team_id || seen[k]) return false; seen[k] = 1; return true; });
       n.bids = add.length; bidMap = null;
       if (add.length) progress("Adding " + add.length + " bids…");
