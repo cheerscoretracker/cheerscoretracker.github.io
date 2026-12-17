@@ -87,6 +87,14 @@ textarea { resize: vertical; }
 .rev .btns button { flex: 1; }
 .ok-btn { background: var(--good); color: #fff; border: 0; border-radius: 999px; padding: 8px 12px; font: 700 15px var(--font-body); cursor: pointer; }
 .del { color: var(--bad); }
+.bid { display: inline-block; font: 700 12px/1 var(--font-body); border-radius: 999px; padding: 3px 7px; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.bid.FP { background: #fff3b0; color: #6b5300; }
+.bid.PP { background: #fbe3f1; color: #a0136a; }
+.bid.AL { background: #e1ecfb; color: #1d4f91; }
+.bid.WC { background: #ecebf2; color: #4b4966; }
+.bidkey { font-size: 13px; color: var(--muted); margin: 8px 0 0; line-height: 1.9; }
+.stats .wide { grid-column: 1 / -1; }
+.stats .wide b { font-size: 20px; }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -349,6 +357,22 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     });
   }
 
+  /* ---------- Bids ---------- */
+  var EOS = { summit: "Summit", d2summit: "D2 Summit", youth: "Youth Summit", regional: "Regional Summit", smallgym: "Small Gym Summit", worlds: "Worlds" };
+  function bidCode(t) { t = String(t || "").toLowerCase(); return /full/.test(t) ? "FP" : /partial/.test(t) ? "PP" : /at.?large/.test(t) ? "AL" : /wild/.test(t) ? "WC" : (/paid/.test(t) ? "FP" : "AL"); }
+  var bidMap = null;
+  function loadBids() {
+    if (bidMap) return Promise.resolve(bidMap);
+    return fetchAll(function () { return db.from("bids").select("team_id, eos, bid_type, event_name, awarded_on").eq("season", SEASON).order("id"); })
+      .then(function (rows) { bidMap = {}; rows.forEach(function (b) { (bidMap[b.team_id] = bidMap[b.team_id] || []).push(b); }); return bidMap; }, function () { bidMap = {}; return bidMap; });
+  }
+  function bidPills(teamId) {
+    return ((bidMap && bidMap[teamId]) || []).map(function (b) {
+      return '<span class="bid ' + bidCode(b.bid_type) + '" title="' + esc((EOS[b.eos] || b.eos) + " bid: " + b.bid_type + (b.event_name ? ", won at " + b.event_name : "")) + '">' + esc(EOS[b.eos] || b.eos) + " · " + bidCode(b.bid_type) + "</span>";
+    }).join("");
+  }
+  var BIDKEY = '<p class="bidkey"><span class="bid FP">FP</span> Full Paid <span class="bid PP">PP</span> Partial Paid <span class="bid AL">AL</span> At-Large <span class="bid WC">WC</span> Wild Card</p>';
+
   /* ---------- Team page ---------- */
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function ord(n) { var v = n % 100, s = ["th", "st", "nd", "rd"]; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
@@ -392,7 +416,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var divReq = t.division
         ? fetchAll(function () { return db.from("results").select("team_id, score, teams(name, gyms(name))").eq("division", t.division).eq("status", "approved").order("id"); }).then(function (rows) { return { data: rows }; }, function () { return { data: [] }; })
         : Promise.resolve({ data: [] });
-      return Promise.all([fieldReq, divReq]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); });
+      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); });
     });
   }
   function drawTeam(id, evs, mineRes, field) {
@@ -401,8 +425,11 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var scores = Object.keys(mineRes).map(function (k) { return mineRes[k]; }).filter(function (r) { return r.score != null; });
     var avg = scores.length ? scores.reduce(function (a, r) { return a + Number(r.score); }, 0) / scores.length : null;
     var best = scores.slice().sort(function (a, b) { return b.score - a.score; })[0];
+    var myBids = (bidMap && bidMap[id]) || [];
     $("tvStats").innerHTML = '<div><small>Season average</small><b>' + (avg == null ? "—" : fmt(avg)) + '</b></div>' +
-      '<div><small>Best score</small><b>' + (best ? fmt(best.score) : "—") + '</b></div>';
+      '<div><small>Best score</small><b>' + (best ? fmt(best.score) : "—") + '</b></div>' +
+      '<div class="wide"><small>Bids</small><b>' + (myBids.length ? myBids.map(function (b) { return esc((EOS[b.eos] || b.eos) + " · " + b.bid_type); }).join("<br>") : "None yet") + '</b>' +
+      (myBids.length ? '<small style="text-transform:none;letter-spacing:0;margin-top:4px">' + myBids.map(function (b) { return esc(b.event_name ? "Won at " + b.event_name : ""); }).filter(Boolean).join(" · ") + "</small>" : "") + '</div>';
     if (!list.length) { $("tvBody").innerHTML = '<p class="hint">No comps on the schedule for this team yet. Add them below.</p>'; return; }
     var nextDone = false;
     $("tvBody").innerHTML = list.map(function (x) {
@@ -418,7 +445,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         if (mr.status !== "approved") h += '<p class="hint">Your score is waiting for a quick check before everyone sees it.</p>';
         if (rows.length) h += '<p class="small" style="margin:0 0 4px">' + esc(mr.division || "") + '</p><table class="field">' + rows.map(function (f) {
           return '<tr' + (f.team_id === id ? ' class="us"' : "") + '><td>' + (f.place ? ord(f.place) : "") + '</td><td>' + esc((f.teams && f.teams.gyms ? f.teams.gyms.name + " " : "") + (f.teams ? f.teams.name : "")) +
-            (f.source === "parent" ? ' <span class="tag">parent-reported</span>' : "") + '</td><td>' + fmt(f.score) + '</td></tr>';
+            bidPills(f.team_id) + (f.source === "parent" ? ' <span class="tag">parent-reported</span>' : "") + '</td><td>' + fmt(f.score) + '</td></tr>';
         }).join("") + '</table>';
       }
       else if (past) h += '<p class="hint" style="margin:0">No score on file for this one yet.</p>';
@@ -444,8 +471,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (!divAll && meAt >= 5) show = show.concat([list[meAt]]);
     $("tvDiv").innerHTML = '<div class="comp" style="padding-bottom:14px"><h3>Your division so far</h3><p class="when">' + esc(division) + " · " + list.length + " team" + (list.length === 1 ? "" : "s") + ' with scores this season · ranked by average</p>' +
       '<table class="field"><tr><td></td><td class="small">Team</td><td class="small">Avg (comps)</td></tr>' + show.map(function (b) {
-        return '<tr' + (b.id === id ? ' class="us"' : "") + '><td>' + (list.indexOf(b) + 1) + '</td><td>' + esc(b.name) + '</td><td>' + fmt(b.avg) + " (" + b.n + ")</td></tr>";
-      }).join("") + "</table>" +
+        return '<tr' + (b.id === id ? ' class="us"' : "") + '><td>' + (list.indexOf(b) + 1) + '</td><td>' + esc(b.name) + bidPills(b.id) + '</td><td>' + fmt(b.avg) + " (" + b.n + ")</td></tr>";
+      }).join("") + "</table>" + (list.some(function (b) { return bidMap && bidMap[b.id]; }) ? BIDKEY : "") +
       (list.length > 5 ? '<button class="link" type="button" id="divMore">' + (divAll ? "Show top 5" : "Show all " + list.length + " teams") + "</button>" : "") +
       (meAt < 0 ? '<p class="small">Your team has no scores yet, so it isn\'t ranked.</p>' : "") + "</div>";
   }
@@ -475,7 +502,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     return p.then(function () { return all; });
   }
   function importData(d, progress) {
-    var gyms = {}, teams = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0 };
+    var gyms = {}, teams = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0, bids: 0 };
     var low = function (x) { return String(x).trim().toLowerCase(); };
     var key = function (g, t) { return low(g) + "|" + low(t); };
     var wantGyms = {}, wantTeams = {};
@@ -528,13 +555,52 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         .filter(function (x) { var k = x.team_id + "|" + x.event_id; if (seen[k]) return false; seen[k] = 1; return true; });
       n.schedule = add.length;
       return inChunks(add, 500, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id" }); });
+    }).then(function () {
+      if (!(d.bids || []).length) return null;
+      // match bid teams to teams already in the app: exact gym + team, then the same full name ignoring spaces and dashes
+      var norm = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+      var byNorm = {}, gymsNorm = [];
+      Object.keys(teams).forEach(function (k) { var p = k.split("|"); var nk = norm(p[0] + p[1]); if (!byNorm[nk]) byNorm[nk] = teams[k]; });
+      Object.keys(gyms).forEach(function (g) { gymsNorm.push({ n: norm(g), name: g }); });
+      gymsNorm.sort(function (a, b) { return b.n.length - a.n.length; });
+      var newGyms = {}, newTeams = {};
+      d.bids.forEach(function (x) {
+        x._id = (x.gym && x.team && teams[key(x.gym, x.team)]) || byNorm[norm(x.whole || (x.gym + x.team))] || null;
+        if (x._id) return;
+        if (!x.gym || !x.team) {  // only the full name: split at a gym we already know
+          var w = norm(x.whole), hit = gymsNorm.filter(function (g) { return g.n && w.indexOf(g.n) === 0 && w.length > g.n.length; })[0];
+          if (!hit) { n.unmatched = (n.unmatched || 0) + 1; return; }
+          var words = String(x.whole).split(/\s+/), i = 1;
+          while (i < words.length && norm(words.slice(0, i).join(" ")) !== hit.n) i++;
+          if (i >= words.length) { n.unmatched = (n.unmatched || 0) + 1; return; }
+          x.gym = words.slice(0, i).join(" "); x.team = words.slice(i).join(" ");
+          if (teams[key(x.gym, x.team)]) { x._id = teams[key(x.gym, x.team)]; return; }
+        }
+        if (!gyms[low(x.gym)]) newGyms[low(x.gym)] = x.gym;
+        newTeams[key(x.gym, x.team)] = x;
+      });
+      return inChunks(Object.keys(newGyms).map(function (g) { return { name: newGyms[g] }; }), 500, function (part) { return db.from("gyms").insert(part).select("id, name"); })
+        .then(function (rows) {
+          rows.forEach(function (g) { gyms[low(g.name)] = g.id; gymName[g.id] = low(g.name); n.gyms++; });
+          var add = Object.keys(newTeams).map(function (k) { var x = newTeams[k]; return { gym_id: gyms[low(x.gym)], name: x.team, division: x.division || null, season: SEASON }; });
+          return inChunks(add, 500, function (part) { return db.from("teams").insert(part).select("id, gym_id, name"); });
+        }).then(function (rows) {
+          rows.forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; n.teams++; });
+          d.bids.forEach(function (x) { if (!x._id && x.gym && x.team) x._id = teams[key(x.gym, x.team)] || null; });
+        });
+    }).then(function () {
+      var seen = {}, add = (d.bids || []).map(function (x) { return { team_id: x._id, eos: x.eos, bid_type: x.type, division: x.division || null, event_name: x.event || null, awarded_on: x.date || null, season: SEASON }; })
+        .filter(function (x) { var k = x.team_id + "|" + x.eos; if (!x.team_id || seen[k]) return false; seen[k] = 1; return true; });
+      n.bids = add.length; bidMap = null;
+      if (add.length) progress("Adding " + add.length + " bids…");
+      return inChunks(add, 500, function (part) { return db.from("bids").upsert(part, { onConflict: "team_id,eos,season" }); });
     }).then(function () { return n; });
   }
   $("impGo").onclick = function () {
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
     f.text().then(function (txt) { return importData(JSON.parse(txt), isay); }).then(function (n) {
-      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + ".");
+      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
     }).catch(function (e) { isay("That file didn't load: " + ((e && e.message) || "unknown problem") + ". Nothing else was changed after that point.", "err"); })
       .finally(function () { btn.disabled = false; });
