@@ -360,7 +360,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   /* ---------- Bids ---------- */
   var EOS = { summit: "Summit", d2summit: "D2 Summit", youth: "Youth Summit", regional: "Regional Summit", smallgym: "Small Gym Summit", worlds: "Worlds" };
   var EOS_SHORT = { summit: "Summit", d2summit: "D2 Summit", youth: "Youth", regional: "Regional", smallgym: "Small Gym", worlds: "Worlds" };
-  function bidLabel(b) { return (EOS_SHORT[b.eos] || b.eos) + "-" + bidCode(b.bid_type); }
+  function bidLabel(b) { var c = bidCode(b.bid_type); return c === "FP" ? "P" : c; }
   function bidCode(t) { t = String(t || "").toLowerCase(); return /full/.test(t) ? "FP" : /partial/.test(t) ? "PP" : /at.?large/.test(t) ? "AL" : /wild/.test(t) ? "WC" : (/paid/.test(t) ? "FP" : "AL"); }
   var bidMap = null;
   function loadBids() {
@@ -370,10 +370,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
   function bidPills(teamId) {
     return ((bidMap && bidMap[teamId]) || []).map(function (b) {
-      return '<span class="bid ' + bidCode(b.bid_type) + '" title="' + esc((EOS[b.eos] || b.eos) + " bid: " + b.bid_type + (b.event_name ? ", won at " + b.event_name : "")) + '">' + esc(bidLabel(b)) + "</span>";
+      return '<span class="bid ' + bidCode(b.bid_type) + '" title="' + esc((EOS[b.eos] || b.eos) + " · " + b.bid_type + (b.event_name ? ", won at " + b.event_name : "")) + '">' + esc(bidLabel(b)) + "</span>";
     }).join("");
   }
-  var BIDKEY = '<p class="bidkey">FP Full Paid · PP Partial Paid · AL At-Large · WC Wild Card</p>';
+  var BIDKEY = '<p class="bidkey">P Paid · PP Partial Paid · AL At-Large · WC Wild Card</p>';
 
   /* ---------- Team page ---------- */
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -430,7 +430,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var myBids = (bidMap && bidMap[id]) || [];
     $("tvStats").innerHTML = '<div><small>Season average</small><b>' + (avg == null ? "—" : fmt(avg)) + '</b></div>' +
       '<div><small>Best score</small><b>' + (best ? fmt(best.score) : "—") + '</b></div>' +
-      '<div class="wide"><small>Bids</small><b>' + (myBids.length ? myBids.map(function (b) { return '<span title="' + esc(b.bid_type + (b.event_name ? ", won at " + b.event_name : "")) + '">' + esc(bidLabel(b)) + "</span>"; }).join(", ") : "None yet") + '</b></div>';
+      '<div class="wide"><small>Bids</small><b>' + (myBids.length ? myBids.map(function (b) { return '<span title="' + esc((EOS[b.eos] || b.eos) + " · " + b.bid_type + (b.event_name ? ", won at " + b.event_name : "")) + '">' + esc(bidLabel(b)) + "</span>"; }).join(", ") : "None yet") + '</b></div>';
     if (!list.length) { $("tvBody").innerHTML = '<p class="hint">No comps on the schedule for this team yet. Add them below.</p>'; return; }
     var nextDone = false;
     $("tvBody").innerHTML = list.map(function (x) {
