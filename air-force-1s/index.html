@@ -7,7 +7,10 @@
 <script>
 var CST_KEY = "b48b3d40a6d6adbfc8b4dabefd3b3ae51e53c5800b8372f24e47c1b6b3e0516c";
 var CST_STORE = "cst-ok-airforce1s";
-try { if (localStorage.getItem(CST_STORE) === CST_KEY) document.documentElement.classList.add("unlocked"); } catch (e) {}
+var CST_EXPIRES = "2026-12-17T22:00:00-05:00";
+var CST_ENDED = Date.now() > new Date(CST_EXPIRES).getTime();
+if (CST_ENDED) document.documentElement.classList.add("ended");
+else try { if (localStorage.getItem(CST_STORE) === CST_KEY) document.documentElement.classList.add("unlocked"); } catch (e) {}
 </script>
 <title>Cheer Score Tracker · Air Force 1's</title>
 <meta name="theme-color" content="#1b1a33">
@@ -186,8 +189,14 @@ tr.mine td { background: var(--accent-soft); }
 .bidlist li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .bidlist li:last-child { border-bottom: 0; padding-bottom: 0; }
 .bidlist li.mine { background: var(--accent-soft); border-radius: 6px; padding: 4px 6px; }
-html:not(.unlocked) body > :not(#gate) { display: none !important; }
+html:not(.unlocked) body > :not(#gate):not(#ended) { display: none !important; }
 html.unlocked #gate { display: none; }
+html.ended body > :not(#ended) { display: none !important; }
+#ended { display: none; }
+html.ended #ended { display: flex; position: fixed; inset: 0; align-items: center; justify-content: center; background: var(--navy, #1d1836); padding: 20px; }
+#ended .box { background: #fff; border-radius: 16px; padding: 28px 24px; max-width: 420px; text-align: center; }
+#ended h1 { margin: 0 0 8px; font-size: 30px; }
+#ended p { margin: 6px 0; color: var(--muted); }
 #gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--head-bg); }
 #gate form { width: 100%; max-width: 340px; background: var(--surface); color: var(--ink); border-radius: 14px; padding: 26px 22px; text-align: center; }
 #gate h1 { font-family: var(--font-display); font-size: 30px; margin: 0 0 4px; text-transform: uppercase; letter-spacing: .02em; }
@@ -209,6 +218,9 @@ table.collapsed tr.extra { display: none; }
 </style>
 </head>
 <body>
+<div id="ended"><div class="box"><h1>Cheer Score <span style="color:var(--accent)">Tracker</span></h1>
+  <p><b>This preview has ended.</b></p>
+  <p>Thanks for trying it! If you'd like to keep using Cheer Score Tracker, just message Heather.</p></div></div>
 <div id="gate">
   <form id="gateForm" autocomplete="off">
     <h1>Cheer Score <span>Tracker</span></h1>
@@ -243,7 +255,7 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
 </header>
 
 <main class="wrap">
-  <p class="testnote"><b>Test page.</b> This was made just for your team so you can try it out. Look around, then tell Heather what you think (questions at the bottom).</p>
+  <p class="testnote"><b>Test page.</b> This was made just for your team so you can try it out. <b id="endsAt"></b> Look around, then tell Heather what you think (questions at the bottom).</p>
 
   <h2 id="teamTitle"></h2>
   <p class="hint" id="teamSub"></p>
@@ -339,6 +351,9 @@ const SCHEDULE = [
 const CFG = { city: "Florida", divText: "L1 Junior Flex (D1)", shortName: "Air Force 1's", eosName: "Summit",
   bidText: "Wild Card", bidNote: "bid won Dec 6", bestLabel: r => "Lakeland, " + ordinal(r[3]) };
 /* ======================= HELPERS ======================= */
+(function () { const e = new Date(CST_EXPIRES); const el = document.getElementById("endsAt");
+  if (el) el.textContent = "Preview ends " + e.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ".";
+  const ms = e - Date.now(); if (ms > 0 && ms < 2147483647) setTimeout(() => { document.documentElement.classList.remove("unlocked"); document.documentElement.classList.add("ended"); }, ms); })();
 const fmt = n => n.toFixed(2);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function ordinal(n) { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
