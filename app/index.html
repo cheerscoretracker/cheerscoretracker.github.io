@@ -373,7 +373,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       return '<span class="bid ' + bidCode(b.bid_type) + '" title="' + esc((EOS[b.eos] || b.eos) + " · " + b.bid_type + (b.event_name ? ", won at " + b.event_name : "")) + '">' + esc(bidLabel(b)) + "</span>";
     }).join("");
   }
-  var BIDKEY = '<p class="bidkey">P Paid · PP Partial Paid · AL At-Large · WC Wild Card</p>';
+  var BIDKEY = '<p class="bidkey"><span class="bid FP">P</span> Paid <span class="bid PP">PP</span> Partial Paid <span class="bid AL">AL</span> At-Large <span class="bid WC">WC</span> Wild Card</p>';
 
   /* ---------- Team page ---------- */
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
