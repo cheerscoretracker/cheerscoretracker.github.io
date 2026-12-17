@@ -202,6 +202,9 @@ html.unlocked #gate { display: none; }
 small.muted, .muted { color: var(--muted); }
 .fb ol { margin: 0; padding-left: 20px; }
 table.collapsed tr.extra { display: none; }
+.bidkey { margin-top: 12px; background: var(--bg); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.bidkey ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.bidkey .bid { min-width: 34px; text-align: center; margin-right: 4px; }
 .fb li { margin-bottom: 4px; }
 </style>
 </head>
@@ -251,7 +254,16 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
     <p class="hint" style="margin-bottom:8px"><span class="divText"></span> teams with scores so far in 2026–27, ranked by season average. "Faced you" means they've been in your division at a competition.</p>
     <div class="tablewrap" style="border:0"><table id="field"></table></div>
     <button type="button" class="chip-btn" id="fieldMore" style="margin-top:10px" aria-expanded="false"></button>
-    <p class="hint" style="margin:8px 0 0;font-size:13px">Medium or Small shows when an event split the division by size. <span class="eosName"></span> bids won so far are shown next to the name (PP Partial Paid, AL At-Large, WC Wild Card).</p>
+    <div class="bidkey">
+      <b>What the bid letters mean</b> <small class="muted">(<span class="eosName"></span> bids won so far)</small>
+      <ul>
+        <li><span class="bid FP">FP</span> <b>Full Paid:</b> entry fees covered</li>
+        <li><span class="bid PP">PP</span> <b>Partial Paid:</b> about half of the fees covered</li>
+        <li><span class="bid AL">AL</span> <b>At-Large:</b> team pays, starts in the semifinals</li>
+        <li><span class="bid WC">WC</span> <b>Wild Card:</b> team pays, starts in the wild card round</li>
+      </ul>
+    </div>
+    <p class="hint" style="margin:8px 0 0;font-size:13px">Medium or Small shows when an event split the division by size.</p>
   </section>
 
   <h3>Your season</h3>
