@@ -255,13 +255,13 @@ document.getElementById("gateForm").addEventListener("submit", async function (e
 </header>
 
 <main class="wrap">
-  <p class="testnote"><b>Test page.</b> This was made just for your team so you can try it out. <b id="endsAt"></b> Look around, then tell Heather what you think (questions at the bottom).</p>
+  <p class="testnote"><b>Test page.</b> This was made just for your team so you can try it out. <b id="endsAt"></b> <span id="otherPage"></span>Look around, then tell Heather what you think (questions at the bottom).</p>
 
   <h2 id="teamTitle"></h2>
   <p class="hint" id="teamSub"></p>
   <div class="headline" id="head"></div>
 
-  <section class="card" style="margin-bottom:16px">
+  <section class="card" style="margin-bottom:16px" id="fieldCard">
     <h3>Your division this season</h3>
     <p class="hint" style="margin-bottom:8px"><span class="divText"></span> teams with scores so far in 2026–27, ranked by season average. "Faced you" means they've been in your division at a competition.</p>
     <div class="tablewrap" style="border:0"><table id="field"></table></div>
@@ -375,8 +375,8 @@ document.querySelectorAll(".eosName").forEach(e => e.textContent = CFG.eosName);
 document.querySelectorAll(".shortName").forEach(e => e.textContent = CFG.shortName);
 const bestRow = mine.reduce((a, r) => r[4] > a[4] ? r : a, mine[0]);
 document.getElementById("head").innerHTML = `
-  <div class="stat"><span>Next up</span><b style="font-size:22px">${next ? esc(next.short || next.name) : "—"}</b><small>${next ? short(next.start) + "–" + (d(next.end).getMonth() !== d(next.start).getMonth() ? short(next.end) : d(next.end).getDate()) + " · " + esc(next.city) : ""}</small></div>
-  <div class="stat"><span>Days to go</span><b>${days ?? "—"}</b></div>
+  <div class="stat"><span>Next up</span><b style="font-size:22px">${next ? esc(next.short || next.name) : "—"}</b><small>${next ? (next.approx ? MON[d(next.start).getMonth()] + " (date TBA)" : short(next.start) + "–" + (d(next.end).getMonth() !== d(next.start).getMonth() ? short(next.end) : d(next.end).getDate())) + " · " + esc(next.city) : ""}</small></div>
+  <div class="stat"><span>Days to go</span><b>${next && next.approx ? "—" : (days ?? "—")}</b></div>
   <div class="stat"><span>Season avg</span><b>${mine.length ? fmt(avg) : "—"}</b><small>${mine.length ? mine.length + " comp" + (mine.length === 1 ? "" : "s") : "no scores yet"}</small></div>
   <div class="stat"><span>Season best</span><b>${mine.length ? fmt(best) : "—"}</b><small>${mine.length ? esc(CFG.bestLabel(bestRow)) : "first comp coming up"}</small></div>
   <div class="stat"><span>${esc(CFG.eosName)}</span><b style="font-size:22px">${esc(CFG.bidText)}</b><small>${esc(CFG.bidNote)}</small></div>`;
@@ -403,6 +403,8 @@ document.getElementById("field").innerHTML = `<thead><tr><th>#</th><th>Team</th>
     <td class="num">${r.n}</td></tr>`).join("") + "</tbody>";
 
 if (!Object.keys(BIDS).length) document.querySelector(".bidkey").hidden = true;
+if (rows.length < 2) { document.getElementById("fieldCard").innerHTML = '<h3>Your division this season</h3><p class="hint" style="margin:0">' + esc(CFG.noFieldNote || "No other team scores on file yet.") + '</p>'; }
+if (CFG.otherPage) document.getElementById("otherPage").innerHTML = 'Also see <a href="' + CFG.otherPage.href + '">' + esc(CFG.otherPage.label) + "'s page</a> (same password). ";
 const fieldT = document.getElementById("field"), moreBtn = document.getElementById("fieldMore");
 const ourRank = rows.findIndex(r => r.team === OURS) + 1;
 function setMore(open) {
@@ -410,14 +412,16 @@ function setMore(open) {
   moreBtn.setAttribute("aria-expanded", open);
   moreBtn.textContent = open ? "Show top " + TOP_N + " only ▴" : "Show all " + rows.length + " teams" + (ourRank > TOP_N ? " (" + CFG.shortName + " is #" + ourRank + ")" : "") + " ▾";
 }
-if (rows.length > TOP_N) { setMore(false); moreBtn.addEventListener("click", () => setMore(fieldT.classList.contains("collapsed"))); } else moreBtn.hidden = true;
+if (rows.length > TOP_N) { setMore(false); moreBtn.addEventListener("click", () => setMore(fieldT.classList.contains("collapsed"))); } else if (moreBtn) moreBtn.hidden = true;
 
 /* ======================= SCHEDULE ======================= */
 let marked = false;
 document.getElementById("sched").innerHTML = SCHEDULE.map(c => {
   const isNext = !marked && c.start && !c.done && d(c.end || c.start) >= TODAY;
   if (isNext) marked = true;
-  const dateBox = c.start
+  const dateBox = c.start && c.approx
+    ? `<div class="m">${MON[d(c.start).getMonth()]}</div><div class="c">${d(c.start).getFullYear()}<br>date TBA</div>`
+    : c.start
     ? `<div class="m">${MON[d(c.start).getMonth()]}</div><div class="d">${d(c.start).getDate()}${c.end && c.end !== c.start ? "–" + (d(c.end).getMonth() !== d(c.start).getMonth() ? "<small style=\"font-size:16px\">" + MON[d(c.end).getMonth()] + "</small> " : "") + d(c.end).getDate() : ""}</div><div class="c">${d(c.start).getFullYear()}</div>`
     : `<div class="m">TBA</div><div class="c">Date not posted yet</div>`;
   const status = c.done ? '<span class="status">Done</span>' : isNext ? '<span class="status live">Next up</span>' : c.eos ? '<span class="status">End of season</span>' : '<span class="status">Upcoming</span>';
