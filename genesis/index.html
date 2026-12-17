@@ -402,8 +402,8 @@ const bestRow = mine.reduce((a, r) => r[4] > a[4] ? r : a, mine[0]);
 document.getElementById("head").innerHTML = `
   <div class="stat"><span>Next up</span><b style="font-size:22px">${next ? esc(next.short || next.name) : "—"}</b><small>${next ? short(next.start) + "–" + (d(next.end).getMonth() !== d(next.start).getMonth() ? short(next.end) : d(next.end).getDate()) + " · " + esc(next.city) : ""}</small></div>
   <div class="stat"><span>Days to go</span><b>${days ?? "—"}</b></div>
-  <div class="stat"><span>Season avg</span><b>${fmt(avg)}</b><small>${mine.length} comp${mine.length === 1 ? "" : "s"}</small></div>
-  <div class="stat"><span>Season best</span><b>${fmt(best)}</b><small>${esc(CFG.bestLabel(bestRow))}</small></div>
+  <div class="stat"><span>Season avg</span><b>${mine.length ? fmt(avg) : "—"}</b><small>${mine.length ? mine.length + " comp" + (mine.length === 1 ? "" : "s") : "no scores yet"}</small></div>
+  <div class="stat"><span>Season best</span><b>${mine.length ? fmt(best) : "—"}</b><small>${mine.length ? esc(CFG.bestLabel(bestRow)) : "first comp coming up"}</small></div>
   <div class="stat"><span>${esc(CFG.eosName)}</span><b style="font-size:22px">${esc(CFG.bidText)}</b><small>${esc(CFG.bidNote)}</small></div>`;
 
 /* ======================= DIVISION FIELD ======================= */
