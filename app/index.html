@@ -58,6 +58,22 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 .link { background: none; border: 0; padding: 12px 0 0; font: 600 15px var(--font-body); color: var(--accent); cursor: pointer; display: block; }
 .link.inline { display: inline; padding: 0; }
 .acct { text-align: center; color: var(--muted); font-size: 14px; margin: 18px 0 0; }
+.open { flex: 1; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
+.open b::after { content: " ›"; color: var(--accent); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 14px; }
+.stats div { background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.stats small { display: block; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .4px; }
+.stats b { font: 700 26px/1.1 var(--font-display); }
+.comp { border-top: 1px solid var(--line); padding: 14px 0 6px; }
+.comp h3 { font: 700 19px/1.15 var(--font-display); text-transform: uppercase; margin: 0; }
+.comp .when { color: var(--muted); font-size: 14px; margin: 2px 0 8px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; background: var(--accent-soft); color: var(--accent); text-transform: none; letter-spacing: 0; font-family: var(--font-body); }
+.tag.done { background: #e3f4ec; color: var(--good); }
+.field { width: 100%; border-collapse: collapse; font-size: 15px; }
+.field td { padding: 5px 4px; border-top: 1px solid var(--line); }
+.field td:first-child { width: 34px; color: var(--muted); }
+.field td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.field tr.us td { font-weight: 700; background: var(--accent-soft); }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -92,7 +108,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   </section>
 
   <div id="home" hidden>
-    <section class="card">
+    <section class="card" id="mineCard">
       <h2>My teams</h2>
       <p class="hint" id="teamsHint">Pick the teams you want to follow. You can have up to 3.</p>
       <ul class="list" id="myTeams"></ul>
@@ -127,6 +143,22 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       </div>
       <p class="msg" id="pmsg" role="status" hidden></p>
       <button class="go plain" id="addClose" type="button">Cancel</button>
+    </section>
+
+    <section class="card" id="teamView" hidden>
+      <button class="link" id="tvBack" type="button" style="padding:0 0 10px">← My teams</button>
+      <h2 id="tvName"></h2>
+      <p class="hint" id="tvSub"></p>
+      <div class="stats" id="tvStats"></div>
+      <div id="tvBody"></div>
+    </section>
+
+    <section class="card" id="adminCard" hidden style="margin-top:14px">
+      <h2>Admin: load data</h2>
+      <p class="hint">Choose the data file Claude gives you each week. Loading the same file twice is safe.</p>
+      <input id="impFile" type="file" accept=".json,application/json">
+      <button class="go" id="impGo" type="button">Load file</button>
+      <p class="msg ok" id="impMsg" role="status" hidden></p>
     </section>
 
     <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span> · <button class="link inline" id="out" type="button">Log out</button></p>
@@ -178,9 +210,9 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (uid === session.user.id) return;
     uid = session.user.id;
     $("who").textContent = session.user.email;
-    show("home"); closePicker();
+    show("home"); closeTeam(); closePicker();
     db.from("profiles").select("is_admin").eq("id", uid).maybeSingle().then(function (r) {
-      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin;
+      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; drawMine();
     });
     loadMine();
   }
@@ -195,7 +227,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var full = mine.length >= 3 && !admin;
     $("myTeams").innerHTML = mine.length ? mine.map(function (x) {
       var t = x.teams;
-      return '<li><span><b>' + esc(t.name) + '</b><small>' + esc(t.gyms ? t.gyms.name : "") + (t.division ? " · " + esc(t.division) : "") + '</small></span>' +
+      return '<li><button class="open" type="button" data-open="' + t.id + '"><b>' + esc(t.name) + '</b><small>' + esc(t.gyms ? t.gyms.name : "") + (t.division ? " · " + esc(t.division) : "") + '</small></button>' +
         '<button class="rm" type="button" data-rm="' + t.id + '" aria-label="Remove ' + esc(t.name) + '">Remove</button></li>';
     }).join("") : '<li class="empty">No teams yet.</li>';
     $("addOpen").hidden = full || !$("picker").hidden;
@@ -237,6 +269,139 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       return loadMine().then(closePicker);
     });
   }
+
+  /* ---------- Team page ---------- */
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function ord(n) { var v = n % 100, s = ["th", "st", "nd", "rd"]; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function dparts(d) { var a = String(d).split("-"); return { y: +a[0], m: +a[1] - 1, d: +a[2] }; }
+  function when(ev) {
+    if (!ev.start_date) return "";
+    var a = dparts(ev.start_date), b = dparts(ev.end_date || ev.start_date);
+    var t = MON[a.m] + " " + a.d;
+    if (b.m !== a.m) t += " – " + MON[b.m] + " " + b.d; else if (b.d !== a.d) t += "–" + b.d;
+    return t + ", " + b.y;
+  }
+  function today() { var n = new Date(); return n.getFullYear() + "-" + ("0" + (n.getMonth() + 1)).slice(-2) + "-" + ("0" + n.getDate()).slice(-2); }
+  function fmt(x) { return x == null ? "" : Number(x).toFixed(2); }
+  function closeTeam() { $("teamView").hidden = true; $("mineCard").hidden = false; }
+  function openTeam(id) {
+    var row = mine.filter(function (x) { return x.team_id === id; })[0]; if (!row) return;
+    var t = row.teams;
+    closePicker(); $("mineCard").hidden = true; $("addOpen").hidden = true; $("teamView").hidden = false;
+    $("tvName").textContent = t.name;
+    $("tvSub").textContent = (t.gyms ? t.gyms.name : "") + (t.division ? " · " + t.division : "");
+    $("tvStats").innerHTML = ""; $("tvBody").innerHTML = '<p class="hint">Loading…</p>';
+    window.scrollTo(0, 0);
+    Promise.all([
+      db.from("team_events").select("tentative, events(id, name, city, start_date, end_date)").eq("team_id", id),
+      db.from("results").select("event_id, division, place, score, source, status, events(id, name, city, start_date, end_date)").eq("team_id", id)
+    ]).then(function (rs) {
+      if (rs[0].error || rs[1].error) { $("tvBody").innerHTML = '<p class="msg err">Couldn\'t load this team. Try again.</p>'; return; }
+      var evs = {}, mineRes = {};
+      (rs[0].data || []).forEach(function (x) { if (x.events) evs[x.events.id] = { ev: x.events, tentative: x.tentative }; });
+      (rs[1].data || []).forEach(function (r) {
+        if (!r.events || r.status === "rejected") return;
+        if (!evs[r.event_id]) evs[r.event_id] = { ev: r.events, tentative: false };
+        if (!mineRes[r.event_id] || r.status === "approved") mineRes[r.event_id] = r;
+      });
+      var ids = Object.keys(mineRes).map(Number);
+      var fieldReq = ids.length
+        ? db.from("results").select("event_id, team_id, division, place, score, source, teams(name, gyms(name))").in("event_id", ids).eq("status", "approved")
+        : Promise.resolve({ data: [] });
+      return fieldReq.then(function (fr) { drawTeam(id, evs, mineRes, fr.data || []); });
+    });
+  }
+  function drawTeam(id, evs, mineRes, field) {
+    var now = today(), list = Object.keys(evs).map(function (k) { return evs[k]; });
+    list.sort(function (a, b) { return String(a.ev.start_date || "9999").localeCompare(String(b.ev.start_date || "9999")); });
+    var scores = Object.keys(mineRes).map(function (k) { return mineRes[k]; }).filter(function (r) { return r.score != null; });
+    var avg = scores.length ? scores.reduce(function (a, r) { return a + Number(r.score); }, 0) / scores.length : null;
+    var best = scores.slice().sort(function (a, b) { return b.score - a.score; })[0];
+    $("tvStats").innerHTML = '<div><small>Season average</small><b>' + (avg == null ? "—" : fmt(avg)) + '</b></div>' +
+      '<div><small>Best score</small><b>' + (best ? fmt(best.score) : "—") + '</b></div>';
+    if (!list.length) { $("tvBody").innerHTML = '<p class="hint">No comps or scores for this team yet. Adding your schedule and scores is coming next.</p>'; return; }
+    var nextDone = false;
+    $("tvBody").innerHTML = list.map(function (x) {
+      var ev = x.ev, mr = mineRes[ev.id], past = (ev.end_date || ev.start_date || "9999") < now, tag = "";
+      if (mr) tag = '<span class="tag done">' + (mr.place ? ord(mr.place) : "Done") + '</span>';
+      else if (!past && !nextDone) { nextDone = true; tag = '<span class="tag">Next up</span>'; }
+      if (x.tentative) tag += '<span class="tag">Tentative</span>';
+      var h = '<div class="comp"><h3>' + esc(ev.name) + tag + '</h3><p class="when">' + esc([when(ev), ev.city].filter(Boolean).join(" · ")) + '</p>';
+      if (mr) {
+        var rows = field.filter(function (f) { return f.event_id === ev.id && f.division === mr.division; });
+        rows.sort(function (a, b) { return (a.place || 99) - (b.place || 99); });
+        if (mr.status !== "approved") h += '<p class="hint">Your score is waiting for a quick check before everyone sees it.</p>';
+        if (rows.length) h += '<p class="small" style="margin:0 0 4px">' + esc(mr.division || "") + '</p><table class="field">' + rows.map(function (f) {
+          return '<tr' + (f.team_id === id ? ' class="us"' : "") + '><td>' + (f.place ? ord(f.place) : "") + '</td><td>' + esc((f.teams && f.teams.gyms ? f.teams.gyms.name + " " : "") + (f.teams ? f.teams.name : "")) +
+            (f.source === "parent" ? ' <span class="tag">parent-reported</span>' : "") + '</td><td>' + fmt(f.score) + '</td></tr>';
+        }).join("") + '</table>';
+      }
+      else if (past) h += '<p class="hint" style="margin:0">No score on file for this one yet.</p>';
+      return h + '</div>';
+    }).join("");
+  }
+  $("tvBack").onclick = function () { closeTeam(); drawMine(); };
+  $("myTeams").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openTeam(+b.dataset.open); });
+
+  /* ---------- Admin: load a weekly data file ---------- */
+  function isay(t, kind) { var m = $("impMsg"); m.textContent = t; m.className = "msg " + (kind || "ok"); m.hidden = !t; }
+  function must(r) { if (r.error) throw r.error; return r.data || []; }
+  function importData(d) {
+    var gyms = {}, teams = {}, events = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0 };
+    var key = function (g, t) { return g + "|" + t; };
+    var wantGyms = {}, wantTeams = {};
+    (d.results || []).concat(d.schedule || []).forEach(function (r) {
+      wantGyms[r.gym] = 1;
+      var k = key(r.gym, r.team); if (!wantTeams[k]) wantTeams[k] = { gym: r.gym, team: r.team, division: r.division || null };
+    });
+    return db.from("gyms").select("id, name").limit(5000).then(function (r) {
+      must(r).forEach(function (g) { gyms[g.name] = g.id; });
+      var add = Object.keys(wantGyms).filter(function (g) { return !gyms[g]; }).map(function (g) { return { name: g }; });
+      return add.length ? db.from("gyms").insert(add).select("id, name") : { data: [] };
+    }).then(function (r) {
+      must(r).forEach(function (g) { gyms[g.name] = g.id; n.gyms++; });
+      return db.from("teams").select("id, gym_id, name").eq("season", SEASON).limit(20000);
+    }).then(function (r) {
+      var byId = {}; Object.keys(gyms).forEach(function (g) { byId[gyms[g]] = g; });
+      must(r).forEach(function (t) { teams[key(byId[t.gym_id], t.name)] = t.id; });
+      var add = Object.keys(wantTeams).filter(function (k) { return !teams[k]; }).map(function (k) { var w = wantTeams[k]; return { gym_id: gyms[w.gym], name: w.team, division: w.division, season: SEASON }; });
+      return add.length ? db.from("teams").insert(add).select("id, gym_id, name") : { data: [] };
+    }).then(function (r) {
+      var byId = {}; Object.keys(gyms).forEach(function (g) { byId[gyms[g]] = g; });
+      must(r).forEach(function (t) { teams[key(byId[t.gym_id], t.name)] = t.id; n.teams++; });
+      return db.from("events").select("id, name").eq("season", SEASON).limit(5000);
+    }).then(function (r) {
+      must(r).forEach(function (e) { events[e.name] = e.id; });
+      var add = (d.events || []).filter(function (e) { return !events[e.name]; }).map(function (e) { return { name: e.name, city: e.city || null, start_date: e.start || null, end_date: e.end || e.start || null, season: SEASON, status: "approved" }; });
+      return add.length ? db.from("events").insert(add).select("id, name") : { data: [] };
+    }).then(function (r) {
+      must(r).forEach(function (e) { events[e.name] = e.id; n.events++; });
+      var bad = (d.results || []).concat(d.schedule || []).filter(function (x) { return !events[x.event]; })[0];
+      if (bad) throw { message: 'The file mentions a comp that isn\'t in its events list: "' + bad.event + '"' };
+      var ids = {}; (d.results || []).forEach(function (x) { ids[events[x.event]] = 1; }); ids = Object.keys(ids).map(Number);
+      return ids.length ? db.from("results").select("event_id, team_id").eq("source", "public").in("event_id", ids).limit(20000) : { data: [] };
+    }).then(function (r) {
+      var have = {}; must(r).forEach(function (x) { have[x.event_id + "|" + x.team_id] = 1; });
+      var add = (d.results || []).map(function (x) { return { event_id: events[x.event], team_id: teams[key(x.gym, x.team)], division: x.division || null, place: x.place || null, score: x.score == null ? null : x.score, note: x.note || null, source: "public", status: "approved" }; })
+        .filter(function (x) { var k = x.event_id + "|" + x.team_id; if (have[k]) return false; have[k] = 1; return true; });
+      n.results = add.length;
+      return add.length ? db.from("results").insert(add) : { data: [] };
+    }).then(function (r) {
+      must(r);
+      var add = (d.schedule || []).map(function (x) { return { team_id: teams[key(x.gym, x.team)], event_id: events[x.event], tentative: !!x.tentative }; });
+      n.schedule = add.length;
+      return add.length ? db.from("team_events").upsert(add, { onConflict: "team_id,event_id" }) : { data: [] };
+    }).then(function (r) { must(r); return n; });
+  }
+  $("impGo").onclick = function () {
+    var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
+    var btn = this; btn.disabled = true; isay("Loading…");
+    f.text().then(function (txt) { return importData(JSON.parse(txt)); }).then(function (n) {
+      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + ".");
+      $("impFile").value = "";
+    }).catch(function (e) { isay("That file didn't load: " + ((e && e.message) || "unknown problem") + ". Nothing else was changed after that point.", "err"); })
+      .finally(function () { btn.disabled = false; });
+  };
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
