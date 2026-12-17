@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cheer Score Tracker · Sign in</title>
+<meta name="theme-color" content="#1b1a33">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f4f3f8; --surface: #ffffff; --ink: #1b1a33; --muted: #6b6984; --line: #e2e0ec;
+  --accent: #d81b8c; --accent-soft: #fbe3f1; --gold: #f5d90a; --good: #1a8a5a; --bad: #b3261e; --head-bg: #1b1a33;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 17px/1.45 var(--font-body); min-height: 100vh; }
+header { background: var(--head-bg); color: #fff; padding: 18px 20px 16px; }
+header .in, main { max-width: 460px; margin: 0 auto; }
+h1 { font: 800 30px/1 var(--font-display); letter-spacing: .5px; text-transform: uppercase; margin: 0; }
+h1 span { color: var(--accent); }
+header p { margin: 6px 0 0; color: #c9c6e0; font-size: 15px; }
+main { padding: 20px 16px 48px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+h2 { font: 700 24px/1.1 var(--font-display); text-transform: uppercase; margin: 0 0 4px; }
+.hint { color: var(--muted); font-size: 15px; margin: 0 0 16px; }
+.switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--bg); border-radius: 999px; padding: 4px; margin-bottom: 18px; }
+.switch button { border: 0; background: none; border-radius: 999px; padding: 9px 0; font: 700 16px var(--font-body); color: var(--muted); cursor: pointer; }
+.switch button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(27,26,51,.15); }
+label { display: block; font-weight: 600; font-size: 15px; margin: 12px 0 4px; }
+input { width: 100%; font: 400 17px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid #b9b6cf; border-radius: 10px; padding: 11px 12px; }
+input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.small { font-size: 14px; color: var(--muted); margin: 4px 0 0; }
+.go { width: 100%; margin-top: 18px; border: 0; border-radius: 999px; padding: 13px; background: var(--accent); color: #fff; font: 700 17px var(--font-body); cursor: pointer; }
+.go[disabled] { opacity: .6; cursor: default; }
+.plain { background: none; border: 1px solid var(--line); color: var(--ink); }
+.msg { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; font-size: 15px; }
+.msg.err { background: #fde8e6; color: var(--bad); }
+.msg.ok { background: #e3f4ec; color: var(--good); }
+[hidden] { display: none !important; }
+footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<header><div class="in">
+  <h1>Cheer Score <span>Tracker</span></h1>
+  <p>Know who you're up against before the mat.</p>
+</div></header>
+
+<main>
+  <section class="card" id="loading"><p class="hint" style="margin:0">Loading…</p></section>
+
+  <section class="card" id="auth" hidden>
+    <div class="switch" role="tablist">
+      <button type="button" role="tab" id="tabIn" aria-selected="true">Log in</button>
+      <button type="button" role="tab" id="tabUp" aria-selected="false">Create account</button>
+    </div>
+    <form id="form" novalidate>
+      <div id="nameRow" hidden>
+        <label for="name">Your first name</label>
+        <input id="name" autocomplete="given-name" maxlength="40">
+      </div>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" required>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <p class="small" id="pwHint" hidden>At least 8 characters.</p>
+      <button class="go" id="go" type="submit">Log in</button>
+      <p class="msg" id="msg" role="status" hidden></p>
+    </form>
+  </section>
+
+  <section class="card" id="home" hidden>
+    <h2>You're in<span id="hello"></span></h2>
+    <p class="hint">Signed in as <b id="who"></b>.</p>
+    <p style="margin:0 0 4px">Your account is set up. Picking your teams is the next piece being built, and it will show up right here.</p>
+    <button class="go plain" id="out" type="button">Log out</button>
+  </section>
+
+  <footer>© 2026 Heather Natoli · Cheer Score Tracker</footer>
+</main>
+
+<script src="supabase.js"></script>
+<script>
+(function () {
+  var URL_ = "https://dzowwtgzgobraaaneedg.supabase.co";
+  var KEY = "sb_publishable_cMw1VELrPcPAl8S_aRhoQQ_3KcSzjsh";
+  var $ = function (id) { return document.getElementById(id); };
+  var mode = "in", db = null;
+
+  function show(id) { ["loading", "auth", "home"].forEach(function (k) { $(k).hidden = k !== id; }); }
+  function say(text, kind) { var m = $("msg"); m.textContent = text; m.className = "msg " + (kind || "err"); m.hidden = !text; }
+  function setMode(m) {
+    mode = m;
+    $("tabIn").setAttribute("aria-selected", m === "in"); $("tabUp").setAttribute("aria-selected", m === "up");
+    $("nameRow").hidden = m !== "up"; $("pwHint").hidden = m !== "up";
+    $("pw").autocomplete = m === "up" ? "new-password" : "current-password";
+    $("go").textContent = m === "up" ? "Create account" : "Log in";
+    say("");
+  }
+  function plain(err) {
+    var t = (err && err.message) || "";
+    if (/invalid login/i.test(t)) return "That email and password don't match. Try again.";
+    if (/already registered|already been registered/i.test(t)) return "There's already an account with that email. Try logging in.";
+    if (/not confirmed/i.test(t)) return "Check your email and tap the confirm link first.";
+    if (/rate limit|too many/i.test(t)) return "Too many tries. Wait a minute and try again.";
+    if (/password/i.test(t)) return "That password won't work. Use at least 8 characters.";
+    if (/fetch|network/i.test(t)) return "Can't connect right now. Check your signal and try again.";
+    return t || "Something went wrong. Try again.";
+  }
+  function render(session) {
+    if (!session) { show("auth"); return; }
+    var u = session.user, n = (u.user_metadata && u.user_metadata.display_name) || "";
+    $("hello").textContent = n ? ", " + n : "";
+    $("who").textContent = u.email;
+    show("home");
+  }
+
+  $("tabIn").onclick = function () { setMode("in"); };
+  $("tabUp").onclick = function () { setMode("up"); };
+
+  if (!window.supabase) {
+    show("auth"); say("Can't connect right now. Check your signal and reload the page.");
+    $("go").disabled = true; return;
+  }
+  db = window.supabase.createClient(URL_, KEY);
+
+  $("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("email").value.trim(), pw = $("pw").value, name = $("name").value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { say("Enter your email address."); $("email").focus(); return; }
+    if (mode === "up" && !name) { say("Enter your first name."); $("name").focus(); return; }
+    if (mode === "up" && pw.length < 8) { say("Use at least 8 characters for your password."); $("pw").focus(); return; }
+    if (!pw) { say("Enter your password."); $("pw").focus(); return; }
+    var btn = $("go"), label = btn.textContent; btn.disabled = true; btn.textContent = "One sec…"; say("");
+    var p = mode === "up"
+      ? db.auth.signUp({ email: email, password: pw, options: { data: { display_name: name }, emailRedirectTo: location.origin + "/app/" } })
+      : db.auth.signInWithPassword({ email: email, password: pw });
+    p.then(function (r) {
+      if (r.error) { say(plain(r.error)); return; }
+      if (mode === "up" && !r.data.session) {
+        if (r.data.user && r.data.user.identities && r.data.user.identities.length === 0) say("There's already an account with that email. Try logging in.");
+        else say("Almost done. Check your email and tap the link to confirm your account.", "ok");
+        return;
+      }
+      $("pw").value = "";
+    }).catch(function (err) { say(plain(err)); })
+      .finally(function () { btn.disabled = false; btn.textContent = label; });
+  });
+
+  $("out").onclick = function () { db.auth.signOut(); };
+
+  db.auth.onAuthStateChange(function (_e, session) { render(session); });
+  db.auth.getSession().then(function (r) { render(r.data.session); }).catch(function () { show("auth"); });
+})();
+</script>
+<script data-goatcounter="https://heathernatoli.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
