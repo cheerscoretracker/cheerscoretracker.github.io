@@ -209,7 +209,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
   function searchGyms(q) {
     var req = db.from("gyms").select("id, name, city, state").order("name").limit(25);
-    if (q) req = req.ilike("name", "%" + q.replace(/[%_\\]/g, "") + "%");
+    q.replace(/[^A-Za-z0-9' &.-]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5).forEach(function (w) { req = req.ilike("name", "%" + w + "%"); });
     req.then(function (r) {
       if ($("gymQ").value.trim() !== q) return;
       var rows = r.data || [];
@@ -253,7 +253,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   $("teamNewOpen").onclick = function () { $("teamNew").hidden = false; $("teamName").focus(); };
   $("gymNew").addEventListener("submit", function (e) {
     e.preventDefault();
-    var name = $("gymName").value.trim().replace(/\s+/g, " "); if (name.length < 2) { psay("Enter your gym's name."); return; }
+    var name = $("gymName").value.replace(/[,;]+\s*$/, "").trim().replace(/\s+/g, " "); if (name.length < 2) { psay("Enter your gym's name."); return; }
     db.from("gyms").insert({ name: name, city: $("gymCity").value.trim() || null, state: $("gymState").value.trim().toUpperCase() || null }).select("id, name").single().then(function (r) {
       if (r.error) { psay(dbErr(r.error)); return; }
       pickGym(r.data.id, r.data.name);
