@@ -2,15 +2,30 @@
   "name": "Cheer Score Tracker",
   "short_name": "Cheer Scores",
   "description": "Know who you're up against before the mat.",
-  "id": "/",
-  "start_url": "/?app=1",
+  "id": "/app/",
+  "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1b1a33",
   "theme_color": "#1b1a33",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
