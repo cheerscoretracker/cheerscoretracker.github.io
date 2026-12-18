@@ -750,6 +750,15 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
 
   function divKey(d) { return String(d || "").toLowerCase().replace(/[^a-z0-9.]/g, ""); }
+  /* same division; a team list that leaves off the size (L5 Senior vs L5 Senior Small) still counts, marked "size not listed" */
+  var SIZE_RE = /(xxsmall|xsmall|small|medium|xlarge|large)$/;
+  function divMatch(a, b) {
+    var ka = divKey(a), kb = divKey(b); if (!ka || !kb) return false;
+    if (ka === kb) return "same";
+    var sa = SIZE_RE.test(ka), sb = SIZE_RE.test(kb);
+    if (sa && sb) return false;
+    return ka.replace(SIZE_RE, "") === kb.replace(SIZE_RE, "") ? "nosize" : false;
+  }
   /* show the first few rows of a long list, with a button for the rest */
   function cutTable(rowsHtml, n, headHtml) {
     var keep = 3;
@@ -774,8 +783,9 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).then(function (rows) {
       var byEv = {}, tids = {};
       rows.forEach(function (r) {
-        var t = r.teams; if (!t || t.id === id || divKey(t.division) !== divKey(division)) return;
-        (byEv[r.event_id] = byEv[r.event_id] || []).push({ t: t, tentative: r.tentative }); tids[t.id] = 1;
+        var t = r.teams; if (!t || t.id === id) return;
+        var dm = divMatch(t.division, division); if (!dm) return;
+        (byEv[r.event_id] = byEv[r.event_id] || []).push({ t: t, tentative: r.tentative, noSize: dm === "nosize" }); tids[t.id] = 1;
       });
       var names = boxes.map(function (b) { return b.dataset.name; }).filter(Boolean);
       var lastReq = names.length ? db.from("events").select("id, name").eq("season", PREV).in("name", names).then(function (er) {
@@ -820,7 +830,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           box.innerHTML = '<p class="small" style="margin:8px 0 4px"><b>Who you\'ll face</b> · ' + list.length + ' team' + (list.length === 1 ? "" : "s") + ' so far</p>' +
             cutTable(list.map(function (m, i) {
               var t = m.x.t, h2h = (m.w || m.l) ? '<br><small>Head to head: you ' + m.w + "–" + m.l + "</small>" : "";
-              return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + h2h + "</td><td>" +
+              return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + (m.x.noSize ? ' <span class="tag">size not listed</span>' : "") + h2h + "</td><td>" +
                 (m.avg == null ? "—" : fmt(m.avg) + "<br><small>(" + fmt(m.best) + ")</small>") + "</td></tr>";
             }), list.length, '<tr><td></td><td class="small">Team</td><td class="small">Avg (best)</td></tr>') + likelyHtml;
         });
