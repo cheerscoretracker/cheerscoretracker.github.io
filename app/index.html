@@ -1090,9 +1090,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     files.forEach(function (f, i) {
       var ext = (f.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || (f.type === "application/pdf" ? "pdf" : "jpg");
       var path = base + (files.length > 1 ? "-p" + (i + 1) : "") + "." + ext;
+      var type = f.type && f.type !== "image/jpg" ? f.type : ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", heic: "image/heic", heif: "image/heif", webp: "image/webp", pdf: "application/pdf" })[ext] || "image/jpeg";
       p = p.then(function () {
-        return db.storage.from(bucket).upload(path, f, { contentType: f.type || "application/octet-stream" }).then(function (r) {
-          if (r.error) throw { message: "Page " + (i + 1) + " didn't upload. Try again." };
+        return db.storage.from(bucket).upload(path, f, { contentType: type, upsert: false }).then(function (r) {
+          if (r.error) throw { message: "Page " + (i + 1) + " didn't upload (" + (r.error.message || "unknown problem") + "). Send Heather a screenshot of this message." };
           paths.push({ path: path, name: f.name.slice(0, 120) });
         });
       });
