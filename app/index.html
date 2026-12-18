@@ -293,8 +293,11 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         <button class="go" id="cvAddOpen" type="button" style="margin-top:16px">Admin: add the team list</button>
         <form id="cvAdd" class="sub" hidden novalidate>
           <h3>Add the team list</h3>
-          <p class="hint">Paste the list (one team per line, gym and team name, like "Cheer Athletics Panthers"). Copying from the PDF works. Lines that match a team in the app are added; the rest are listed so you can add them below.</p>
-          <label for="caPaste">Paste team list</label>
+          <p class="hint">Read it from photos, or paste it (one team per line, gym and team name, like "Cheer Athletics Panthers"). Lines that match a team in the app are added; the rest stay in the box so you can fix or add them.</p>
+          <label for="caPhotos">Read the teams from photos or screenshots</label>
+          <input id="caPhotos" type="file" accept="image/*" multiple>
+          <button class="go plain" type="button" id="caRead" style="margin-top:8px">Read photos</button>
+          <label for="caPaste">Team list (paste, or check what the photos gave)</label>
           <textarea id="caPaste" rows="6" placeholder="Cheer Athletics Panthers&#10;Top Gun Lady Jags&#10;Star Athletics Phoenix"></textarea>
           <button class="go" type="button" id="caPasteGo">Add these teams</button>
           <label for="caQ" style="margin-top:18px">Or add one team</label>
@@ -1333,9 +1336,16 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var norm = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
     var btn = this; btn.disabled = true; casay("Matching " + lines.length + " teams…", "ok");
     fetchAll(function () { return db.from("teams").select("id, name, gyms(name)").eq("season", SEASON).order("id"); }).then(function (all) {
-      var byFull = {}; all.forEach(function (t) { byFull[norm(teamLabel(t))] = t.id; });
+      var byFull = {}, names = [];
+      var spaced = function (x) { return " " + String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " "; };
+      all.forEach(function (t) { byFull[norm(teamLabel(t))] = t.id; var sp = spaced(teamLabel(t)); if (sp.length > 6) names.push({ sp: sp, id: t.id }); });
+      names.sort(function (a, b) { return b.sp.length - a.sp.length; });
       var found = [], missing = [];
-      lines.forEach(function (l) { var id = byFull[norm(l)]; if (id) found.push(id); else missing.push(l); });
+      lines.forEach(function (l) {
+        var id = byFull[norm(l)];
+        if (!id) { var sl = spaced(l); for (var i = 0; i < names.length; i++) { if (sl.indexOf(names[i].sp) >= 0) { id = names[i].id; break; } } }
+        if (id) found.push(id); else missing.push(l);
+      });
       var rows = found.filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (id) { return { team_id: id, event_id: cvData.ev.id, tentative: false }; });
       return inChunks(rows, 200, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id", ignoreDuplicates: true }); }).then(function () {
         casay("Added " + rows.length + " team" + (rows.length === 1 ? "" : "s") + "." + (missing.length ? " Not found (" + missing.length + "): " + missing.join("; ") + ". Add those with the search below." : ""), missing.length ? "err" : "ok");
@@ -1352,7 +1362,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var box = $("cvFiles"), rows = (r && r.data) || [];
       if (!cvData || cvData.ev.id !== evId) { if (!rows.length) { box.hidden = true; return; } }
       box.hidden = !rows.length;
-      box.innerHTML = '<h3>Team lists and schedules</h3><ul class="list">' + groupPosts(rows).map(function (g) {
+      var imgs = rows.filter(function (f) { return !/\.pdf$/i.test(f.path); });
+      box.innerHTML = '<h3>Team lists and schedules</h3>' + (admin && imgs.length && !$("cvAddWrap").hidden ? '<button class="go plain" type="button" id="cvReadPosted" style="margin:6px 0 4px">Admin: read teams from these photos</button>' : "") + '<ul class="list">' + groupPosts(rows).map(function (g) {
         var f = g.first, d = new Date(f.created_at), n = g.pages.length;
         return '<li><span><b>' + esc(CKIND[f.kind] || "File") + '</b><small>' + esc(f.title || "") + (isNaN(d) ? "" : (f.title ? " · " : "") + "Posted " + MON[d.getMonth()] + " " + d.getDate()) + (n > 1 ? " · " + n + " pages" : "") + '</small></span><span style="text-align:right">' + pageButtons(g, "data-copen") +
           (admin ? ' <button class="rm del" type="button" data-cdel="' + g.pages.map(function (p) { return p.id; }).join(",") + '" data-cpath="' + esc(g.pages.map(function (p) { return p.path; }).join("|")) + '" aria-label="Delete">✕</button>' : "") + "</span></li>";
@@ -1360,6 +1371,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     });
   }
   $("cvFiles").addEventListener("click", function (e) {
+    if (e.target.id === "cvReadPosted" && cvData) {
+      var btn = e.target; btn.disabled = true; btn.textContent = "Reading photos… this can take a minute";
+      db.from("comp_files").select("path").eq("event_id", cvData.ev.id).then(function (r) {
+        var paths = (r.data || []).map(function (x) { return x.path; }).filter(function (p) { return !/\.pdf$/i.test(p); }).sort();
+        return Promise.all(paths.map(function (p) { return db.storage.from("comp-files").createSignedUrl(p, 600).then(function (x) { return x.data && x.data.signedUrl; }); }));
+      }).then(function (urls) { return ocrImages(urls.filter(Boolean), function (t) { btn.textContent = t; }); })
+        .then(function (text) {
+          $("cvAddOpen").hidden = true; $("cvAdd").hidden = false; $("caPaste").value = text; casay("Check the list below, fix anything the photo got wrong, then tap Add these teams.", "ok");
+          $("caPaste").scrollIntoView({ behavior: "smooth", block: "center" });
+        }).catch(function () { alert("Couldn't read those photos. Try clearer screenshots, or paste the names."); })
+        .finally(function () { btn.disabled = false; btn.textContent = "Admin: read teams from these photos"; });
+      return;
+    }
     var o = e.target.closest("[data-copen]"), d = e.target.closest("[data-cdel]");
     if (o) {
       var w = window.open("", "_blank");
@@ -1388,6 +1412,42 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).catch(function (err) { fsay("cuMsg", (err && err.message) || "That didn't post. Try again."); })
       .finally(function () { btn.disabled = false; });
   });
+
+  /* ---------- Read team names from photos (runs on this device) ---------- */
+  var ocrLoad = null;
+  function loadOcr() {
+    if (window.Tesseract) return Promise.resolve();
+    if (!ocrLoad) ocrLoad = new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = "ocr/tesseract.min.js"; sc.onload = res; sc.onerror = rej; document.head.appendChild(sc); });
+    return ocrLoad;
+  }
+  function ocrImages(sources, step) {
+    step = step || function () {};
+    if (!sources.length) return Promise.resolve("");
+    return loadOcr().then(function () {
+      var base = new URL("ocr/", location.href).href;
+      return Tesseract.createWorker("eng", 1, { workerPath: base + "worker.min.js", corePath: base, langPath: base, gzip: true, workerBlobURL: false });
+    }).then(function (worker) {
+      var out = [], p = Promise.resolve();
+      sources.forEach(function (src, i) {
+        p = p.then(function () { step("Reading page " + (i + 1) + " of " + sources.length + "…"); return worker.recognize(src); }).then(function (r) { out.push(r.data.text); });
+      });
+      return p.then(function () { worker.terminate(); return cleanOcr(out.join("\n")); }, function (e) { worker.terminate(); throw e; });
+    });
+  }
+  function cleanOcr(text) {
+    return text.split(/\n+/).map(function (l) {
+      return l.replace(/\b\d{1,2}:\d{2}\s*(am|pm)?\b/gi, " ").replace(/[|_~*•]+/g, " ").replace(/^\s*\d+[.)]?\s+/, "").replace(/\s+/g, " ").trim();
+    }).filter(function (l) { return l.length > 3 && /[a-z]{2}/i.test(l); }).join("\n");
+  }
+  $("caRead").onclick = function () {
+    var files = [].slice.call($("caPhotos").files); if (!files.length) { casay("Choose the photos or screenshots first."); return; }
+    var btn = this; btn.disabled = true;
+    ocrImages(files, function (t) { casay(t + " This can take a minute.", "ok"); }).then(function (text) {
+      $("caPaste").value = ($("caPaste").value ? $("caPaste").value + "\n" : "") + text;
+      casay("Check the list, fix anything the photo got wrong, then tap Add these teams.", "ok");
+    }).catch(function () { casay("Couldn't read those photos. Try clearer screenshots, or paste the names."); })
+      .finally(function () { btn.disabled = false; });
+  };
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
