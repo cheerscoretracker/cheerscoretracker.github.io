@@ -109,6 +109,10 @@ textarea { resize: vertical; }
 .cut tr.x { display: none; }
 .cut.open tr.x { display: table-row; }
 .morebtn { background: none; border: 0; padding: 6px 0 0; font: 600 14px var(--font-body); color: var(--accent); cursor: pointer; }
+.lock { background: var(--accent-soft); border-radius: 12px; padding: 14px; margin: 10px 0; }
+.lock b { display: block; font: 700 18px/1.2 var(--font-display); text-transform: uppercase; }
+.lock p { margin: 6px 0 10px; font-size: 15px; }
+.lock .go { margin-top: 0; }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -308,6 +312,24 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       </div>
     </section>
 
+    <section class="card" id="accessCard" hidden style="margin-top:14px">
+      <h2>Admin: free access</h2>
+      <p class="hint">For your daughters' teams, friends and testers. They need to create an account first.</p>
+      <label for="acEmail">Their email</label>
+      <input id="acEmail" type="email" autocomplete="off" placeholder="mom@example.com">
+      <label for="acLen">How long</label>
+      <select id="acLen">
+        <option value="renew">Every season (renews automatically)</option>
+        <option value="season">This season only (through June 30, 2027)</option>
+        <option value="remove">Remove free access</option>
+      </select>
+      <label for="acNote">Note (optional)</label>
+      <input id="acNote" maxlength="80" placeholder="Like Phoenix mom, tester, friend">
+      <button class="go" id="acGo" type="button">Save</button>
+      <p class="msg" id="acMsg" role="status" hidden></p>
+      <ul class="list" id="acList" style="margin-top:12px"></ul>
+    </section>
+
     <section class="card" id="reviewCard" hidden style="margin-top:14px">
       <h2>Admin: review submissions</h2>
       <p class="hint">Scores and new comps sent in by parents. Nothing shows for other parents until you approve it.</p>
@@ -336,7 +358,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="msg ok" id="mergeMsg" role="status" hidden></p>
     </section>
 
-    <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span> · <button class="link inline" id="out" type="button">Log out</button></p>
+    <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span><span id="memberTag"></span> · <button class="link inline" id="out" type="button">Log out</button></p>
   </div>
 
   <footer>© 2026 Heather Natoli · Cheer Score Tracker</footer>
@@ -370,6 +392,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (/fetch|network/i.test(t)) return "Can't connect right now. Check your signal and try again.";
     return t || "Something went wrong. Try again.";
   }
+  var member = false, SEASON_END = "2027-06-30", FOREVER = "2099-12-31";
   var PREV = "2025-26", SEASON = "2026-27", mine = [], gym = null, uid = null, admin = false, qTimer = null;
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function psay(text, kind) { var m = $("pmsg"); m.textContent = text; m.className = "msg " + (kind || "err"); m.hidden = !text; }
@@ -386,8 +409,12 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     uid = session.user.id;
     $("who").textContent = session.user.email;
     show("home"); closeTeam(); closePicker();
-    db.from("profiles").select("is_admin").eq("id", uid).maybeSingle().then(function (r) {
-      admin = !!(r.data && r.data.is_admin); $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; $("mergeCard").hidden = !admin; $("reviewCard").hidden = !admin; drawMine();
+    db.from("profiles").select("*").eq("id", uid).maybeSingle().then(function (r) {
+      var pr = r.data || {};
+      admin = !!pr.is_admin; member = admin || (!!pr.access_until && pr.access_until >= today());
+      $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; $("mergeCard").hidden = !admin; $("reviewCard").hidden = !admin; $("accessCard").hidden = !admin; if (admin) loadAccess();
+      $("memberTag").textContent = admin ? "" : member ? " · member" : " · free";
+      drawMine(); if (curTeam) openTeam(curTeam);
     });
     loadMine();
   }
@@ -536,7 +563,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         var rows = field.filter(function (f) { return f.event_id === ev.id && f.division === mr.division; });
         rows.sort(function (a, b) { return (a.place || 99) - (b.place || 99); });
         if (mr.status !== "approved") h += '<p class="hint">Your score is waiting for a quick check before everyone sees it.</p>';
-        if (rows.length) h += '<p class="small" style="margin:0 0 4px">' + esc(mr.division || "") + '</p><table class="field">' + rows.map(function (f) {
+        if (!member) rows = rows.filter(function (f) { return f.team_id === id; });
+        if (rows.length) h += '<p class="small" style="margin:0 0 4px">' + esc(mr.division || "") + (member ? "" : ' · <button class="link inline" type="button" data-upgrade>see the whole division</button>') + '</p><table class="field">' + rows.map(function (f) {
           return '<tr' + (f.team_id === id ? ' class="us"' : "") + '><td>' + (f.place ? ord(f.place) : "") + '</td><td>' + esc((f.teams && f.teams.gyms ? f.teams.gyms.name + " " : "") + (f.teams ? f.teams.name : "")) +
             bidPills(f.team_id) + (f.source === "parent" ? ' <span class="tag">parent-reported</span>' : "") + '</td><td>' + fmt(f.score) + '</td></tr>';
         }).join("") + '</table>';
@@ -550,6 +578,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   var divAll = false, divLast = null;
   function drawDiv(id, division, rows) {
     divLast = [id, division, rows];
+    if (!member) { $("tvDiv").innerHTML = lockBox("Your division so far"); return; }
     var by = {};
     rows.forEach(function (r) {
       if (!std(r.score) || !r.teams) return;
@@ -571,6 +600,13 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       (meAt < 0 ? '<p class="small">Your team has no scores yet, so it isn\'t ranked.</p>' : "") + "</div>";
   }
   $("tvDiv").addEventListener("click", function (e) { if (e.target.id === "divMore" && divLast) { divAll = !divAll; drawDiv.apply(null, divLast); } });
+  function lockBox(what) {
+    return '<div class="lock"><b>' + what + '</b><p>Members see every team in your division, who you\'ll face at each comp, full results, bids, Compare and last season. $3.99/month or $19.99/season.</p><button class="go" type="button" data-upgrade>Become a member</button></div>';
+  }
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest("[data-upgrade]")) return;
+    alert("Memberships open soon. Until then, ask Heather about early access.");
+  });
   function drawLast() {
     var old = $("tvLast"); if (old) old.remove();
     if (!lastSeason.length) return;
@@ -599,6 +635,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   /* ---------- Matchups: who else in your division is going ---------- */
   function loadMatchups(id, division, mineRes) {
     var boxes = [].slice.call($("tvBody").querySelectorAll("[data-mu]"));
+    if (!member) { if (boxes[0]) boxes[0].innerHTML = lockBox("Who you'll face"); return; }
     if (!boxes.length || !division) return;
     var evIds = boxes.map(function (b) { return +b.dataset.mu; });
     inChunks(evIds, 50, function (part) {
@@ -1003,6 +1040,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   var cTimer = null;
   function teamLabel(t) { return (t.gyms ? t.gyms.name + " " : "") + t.name; }
   $("cmpOpen").onclick = function () {
+    if (!member) { alert("Compare is for members. Memberships open soon."); return; }
     closeForms(); $("tvActions").hidden = true; $("cmpBox").hidden = false;
     $("cmpQ").value = ""; $("cmpList").innerHTML = ""; $("cmpOut").innerHTML = ""; $("cmpQ").focus();
   };
@@ -1196,6 +1234,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   /* ---------- Comp page: every team going, by division ---------- */
   var cvData = null, cvFrom = null;
   function openComp(evId, keep) {
+    if (!member) { alert("Comp pages with every team going are for members. Memberships open soon."); return; }
     if (!keep) { cvFrom = curTeam; $("cvQ").value = ""; $("cvFiles").hidden = true; $("cvAdd").hidden = true; $("cvAddOpen").hidden = false; $("cvBody").innerHTML = '<p class="hint">Loading…</p>'; }
     $("teamView").hidden = true; $("compView").hidden = false;
     $("cvBack").textContent = "← Back"; if (!keep) window.scrollTo(0, 0);
@@ -1502,6 +1541,34 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       casay("Added " + gname + " " + tname + ".", "ok"); $("caGym").value = ""; $("caTeam").value = ""; $("caDiv").value = ""; $("caNew").hidden = true; openComp(cvData.ev.id, true);
     }).catch(function () { casay("That didn't save. Try again."); });
   };
+
+  /* ---------- Admin: free access ---------- */
+  function loadAccess() {
+    db.rpc("access_list").then(function (r) {
+      if (r.error) { $("acList").innerHTML = '<li class="empty">Run setup part 9 in Supabase to turn this on.</li>'; return; }
+      var rows = r.data || [], now = today();
+      $("acList").innerHTML = rows.length ? rows.map(function (x) {
+        var when2 = x.access_until >= FOREVER ? "Every season" : x.access_until < now ? "Ended " + x.access_until : "Through " + x.access_until;
+        return '<li><span><b>' + esc(x.display_name || x.email) + '</b><small>' + esc(x.email) + " · " + when2 + (x.access_note ? " · " + esc(x.access_note) : "") + '</small></span><button class="rm" type="button" data-acrm="' + esc(x.email) + '">Remove</button></li>';
+      }).join("") : '<li class="empty">No one has free access yet.</li>';
+    });
+  }
+  $("acGo").onclick = function () {
+    var email = $("acEmail").value.trim(), len = $("acLen").value;
+    if (!/^\S+@\S+\.\S+$/.test(email)) { fsay("acMsg", "Enter their email."); return; }
+    var until = len === "renew" ? FOREVER : len === "season" ? SEASON_END : null, btn = this; btn.disabled = true;
+    db.rpc("grant_access", { target_email: email, until: until, note: $("acNote").value.trim() || null }).then(function (r) {
+      if (r.error) { fsay("acMsg", "That didn't save: " + r.error.message); return; }
+      if (r.data === "not found") { fsay("acMsg", "No account with that email yet. Ask them to sign up first, then add them here."); return; }
+      fsay("acMsg", until ? "Done. " + email + " has full access." : "Removed free access for " + email + ".", "ok");
+      $("acEmail").value = ""; $("acNote").value = ""; loadAccess();
+    }).finally(function () { btn.disabled = false; });
+  };
+  $("acList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-acrm]"); if (!b) return;
+    if (!confirm("Remove free access for " + b.dataset.acrm + "?")) return;
+    db.rpc("grant_access", { target_email: b.dataset.acrm, until: null, note: null }).then(loadAccess);
+  });
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
