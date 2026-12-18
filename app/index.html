@@ -1775,7 +1775,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var base = (sel.dataset.div || "").replace(/\s*-?\s*(xxsmall|xsmall|small|medium|xlarge|large)\s*$/i, "").trim();
     sel.disabled = true;
     saveTeam(+sel.dataset.setsize, { division: (base + " " + sel.value).trim() }).then(function () {
-      var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = sel.value + " ✓"; sel.replaceWith(tag);
+      var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = "Saved ✓"; sel.replaceWith(tag); setTimeout(function () { tag.remove(); }, 2000);
     }, function (err) { sel.disabled = false; alert("Couldn't set the size: " + err.message); });
   });
   function loadAccess() {
