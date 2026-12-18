@@ -95,6 +95,12 @@ textarea { resize: vertical; }
 .bidkey { font-size: 13px; color: var(--muted); margin: 8px 0 0; line-height: 1.9; }
 .stats .wide { grid-column: 1 / -1; }
 .stats .wide b { font-size: 20px; }
+.cmp { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 8px; }
+.cmp th { text-align: right; font: 700 15px var(--font-display); text-transform: uppercase; padding: 6px 4px; vertical-align: bottom; }
+.cmp th:first-child { text-align: left; }
+.cmp td { padding: 6px 4px; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+.cmp td:first-child { text-align: left; color: var(--muted); }
+.cmp .win { font-weight: 700; color: var(--good); }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -176,6 +182,16 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <div id="tvActions" class="actions">
         <button class="go" id="scoreOpen" type="button">Add a score</button>
         <button class="go plain" id="compOpen" type="button" style="margin-top:10px">Add a comp to our schedule</button>
+        <button class="go plain" id="cmpOpen" type="button" style="margin-top:10px">Compare with another team</button>
+      </div>
+
+      <div id="cmpBox" class="sub" hidden>
+        <h3>Compare</h3>
+        <label for="cmpQ">Team to compare with</label>
+        <input id="cmpQ" autocomplete="off" placeholder="Type a team or gym name">
+        <ul class="list pick" id="cmpList"></ul>
+        <div id="cmpOut"></div>
+        <button class="go plain" type="button" id="cmpClose" style="margin-top:12px">Close compare</button>
       </div>
 
       <form id="scoreForm" class="sub" hidden novalidate>
@@ -749,7 +765,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
 
   /* ---------- Parents: add a score or a comp ---------- */
   var evCache = null;
-  function closeForms() { ["scoreForm", "compForm"].forEach(function (f) { $(f).hidden = true; }); $("tvActions").hidden = false; }
+  function closeForms() { ["scoreForm", "compForm", "cmpBox"].forEach(function (f) { $(f).hidden = true; }); $("tvActions").hidden = false; }
   function loadEvents() {
     if (evCache) return Promise.resolve(evCache);
     return fetchAll(function () { return db.from("events").select("id, name, city, start_date, end_date, status").eq("season", SEASON).order("start_date"); })
@@ -894,6 +910,91 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       if (!$("revList").children.length) $("revList").innerHTML = '<li class="empty">Nothing waiting. You\'re all caught up.</li>';
     });
   });
+
+  /* ---------- Compare two teams ---------- */
+  var cTimer = null;
+  function teamLabel(t) { return (t.gyms ? t.gyms.name + " " : "") + t.name; }
+  $("cmpOpen").onclick = function () {
+    closeForms(); $("tvActions").hidden = true; $("cmpBox").hidden = false;
+    $("cmpQ").value = ""; $("cmpList").innerHTML = ""; $("cmpOut").innerHTML = ""; $("cmpQ").focus();
+  };
+  $("cmpClose").onclick = closeForms;
+  $("cmpQ").addEventListener("input", function () {
+    clearTimeout(cTimer); var q = this.value.trim();
+    cTimer = setTimeout(function () {
+      if (q.length < 2) { $("cmpList").innerHTML = ""; return; }
+      var words = q.replace(/[^A-Za-z0-9' &.-]/g, " ").split(/\s+/).filter(Boolean).slice(0, 4);
+      // search team names, and gym names, then merge
+      var tq = db.from("teams").select("id, name, division, gyms(name)").ilike("name", "%" + words[words.length - 1] + "%").limit(30);
+      var gq = db.from("gyms").select("id").ilike("name", "%" + words[0] + "%").limit(20).then(function (r) {
+        var ids = (r.data || []).map(function (g) { return g.id; });
+        return ids.length ? db.from("teams").select("id, name, division, gyms(name)").in("gym_id", ids).limit(60) : { data: [] };
+      });
+      Promise.all([tq, gq]).then(function (rs) {
+        if ($("cmpQ").value.trim() !== q) return;
+        var seen = {}, rows = (rs[0].data || []).concat(rs[1].data || []).filter(function (t) {
+          if (seen[t.id] || t.id === curTeam) return false; seen[t.id] = 1;
+          var full = teamLabel(t).toLowerCase(); return words.every(function (w) { return full.indexOf(w.toLowerCase()) >= 0; });
+        }).slice(0, 25);
+        $("cmpList").innerHTML = rows.length ? rows.map(function (t) {
+          return '<li><button type="button" data-cmp="' + t.id + '"><b>' + esc(teamLabel(t)) + '</b><small>' + esc(t.division || "") + "</small></button></li>";
+        }).join("") : '<li class="empty">No team by that name.</li>';
+      });
+    }, 250);
+  });
+  $("cmpList").addEventListener("click", function (e) { var b = e.target.closest("[data-cmp]"); if (b) runCompare(curTeam, +b.dataset.cmp); });
+
+  function teamStats(id) {
+    return Promise.all([
+      db.from("teams").select("id, name, division, gyms(name)").eq("id", id).single(),
+      fetchAll(function () { return db.from("results").select("event_id, place, score, division, events!inner(name, start_date, season)").eq("team_id", id).eq("status", "approved").order("id"); })
+    ]).then(function (r) {
+      var rows = r[1], cur = rows.filter(function (x) { return x.events.season === SEASON; }), prev = rows.filter(function (x) { return x.events.season === PREV; });
+      function sum(list) { var sc = list.filter(function (x) { return std(x.score); }).map(function (x) { return Number(x.score); }); return { n: list.length, avg: sc.length ? sc.reduce(function (a, b) { return a + b; }, 0) / sc.length : null, best: sc.length ? Math.max.apply(null, sc) : null, wins: list.filter(function (x) { return x.place === 1; }).length }; }
+      return { t: r[0].data, rows: rows, cur: sum(cur), prev: sum(prev) };
+    });
+  }
+  function runCompare(aId, bId) {
+    $("cmpList").innerHTML = ""; $("cmpOut").innerHTML = '<p class="hint">Comparing…</p>';
+    Promise.all([teamStats(aId), teamStats(bId), loadBids()]).then(function (r) {
+      var A = r[0], B = r[1];
+      function cell(a, b, higherBetter, f) {
+        f = f || fmt;
+        var ca = a == null ? "—" : f(a), cb = b == null ? "—" : f(b);
+        if (a != null && b != null && a !== b) { var aw = higherBetter ? a > b : a < b; return '<td' + (aw ? ' class="win"' : "") + ">" + ca + '</td><td' + (!aw ? ' class="win"' : "") + ">" + cb + "</td>"; }
+        return "<td>" + ca + "</td><td>" + cb + "</td>";
+      }
+      var n = function (x) { return String(x); };
+      var bidsOf = function (id) { var p = bidPills(id); return p || "—"; };
+      // shared comps (both placed at the same comp)
+      var byEv = {}; A.rows.forEach(function (x) { byEv[x.event_id] = { a: x }; });
+      B.rows.forEach(function (x) { if (byEv[x.event_id]) byEv[x.event_id].b = x; });
+      var shared = Object.keys(byEv).map(function (k) { return byEv[k]; }).filter(function (x) { return x.b; })
+        .sort(function (p, q) { return String(q.a.events.start_date).localeCompare(String(p.a.events.start_date)); });
+      var aw = 0, bw = 0; shared.forEach(function (x) { if (x.a.place && x.b.place) { if (x.a.place < x.b.place) aw++; else if (x.b.place < x.a.place) bw++; } });
+      var html = '<table class="cmp"><tr><th></th><th>' + esc(A.t.name) + '</th><th>' + esc(B.t.name) + "</th></tr>" +
+        '<tr><td>Gym</td><td>' + esc(A.t.gyms ? A.t.gyms.name : "") + "</td><td>" + esc(B.t.gyms ? B.t.gyms.name : "") + "</td></tr>" +
+        '<tr><td>Division</td><td>' + esc(A.t.division || "—") + "</td><td>" + esc(B.t.division || "—") + "</td></tr>" +
+        "<tr><td>This season average</td>" + cell(A.cur.avg, B.cur.avg, true) + "</tr>" +
+        "<tr><td>This season best</td>" + cell(A.cur.best, B.cur.best, true) + "</tr>" +
+        "<tr><td>Comps this season</td><td>" + A.cur.n + "</td><td>" + B.cur.n + "</td></tr>" +
+        "<tr><td>Wins this season</td>" + cell(A.cur.wins, B.cur.wins, true, n) + "</tr>" +
+        "<tr><td>Bids</td><td>" + bidsOf(A.t.id) + "</td><td>" + bidsOf(B.t.id) + "</td></tr>" +
+        "<tr><td>Last season average</td>" + cell(A.prev.avg, B.prev.avg, true) + "</tr>" +
+        "<tr><td>Head to head</td>" + (shared.length ? cell(aw, bw, true, n) : "<td>—</td><td>—</td>") + "</tr></table>";
+      if (shared.length) {
+        html += '<p class="small" style="margin:14px 0 4px"><b>Same comps</b> · ' + shared.length + '</p><table class="cmp"><tr><th>Comp</th><th>' + esc(A.t.name) + "</th><th>" + esc(B.t.name) + "</th></tr>" +
+          shared.map(function (x) {
+            var ap = x.a.place, bp = x.b.place, aBetter = ap && bp && ap < bp, bBetter = ap && bp && bp < ap;
+            return "<tr><td>" + esc(x.a.events.name) + "<br><small>" + esc(x.a.events.season === PREV ? "last season" : (x.a.events.start_date ? when(x.a.events) : "")) + "</small></td>" +
+              "<td" + (aBetter ? ' class="win"' : "") + ">" + (ap ? ord(ap) : "") + "<br><small>" + fmt(x.a.score) + "</small></td>" +
+              "<td" + (bBetter ? ' class="win"' : "") + ">" + (bp ? ord(bp) : "") + "<br><small>" + fmt(x.b.score) + "</small></td></tr>";
+          }).join("") + "</table>";
+      } else html += '<p class="small" style="margin-top:12px">These two teams haven\'t been at the same comp yet.</p>';
+      html += '<p class="small">Green means the better number. Averages leave out comps that score out of more than 100.</p>';
+      $("cmpOut").innerHTML = html;
+    }).catch(function () { $("cmpOut").innerHTML = '<p class="msg err">Couldn\'t compare. Try again.</p>'; });
+  }
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
