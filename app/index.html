@@ -283,7 +283,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           <select id="caKind"><option value="teamlist">Team list</option><option value="schedule">Schedule / performance order</option></select>
           <label for="caPhotos">Photos, screenshots or PDF</label>
           <input id="caPhotos" type="file" accept="image/*,application/pdf" multiple>
-          <p class="small">For a team list, the app reads the team names from the photos and adds them to this comp for you.</p>
+          <p class="small">The app reads the team names from the photos and adds those teams to this comp for you.</p>
           <button class="link" type="button" id="caPasteOpen">Or paste the team names instead</button>
           <textarea id="caPaste" rows="5" hidden placeholder="One team per line, like&#10;Cheer Athletics Panthers&#10;Top Gun Lady Jags"></textarea>
           <button class="go" type="button" id="caGo" style="margin-top:12px">Add it</button>
@@ -1174,11 +1174,20 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (bad) { fsay("ffMsg", bad); return; }
     var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; fsay("ffMsg", "Uploading " + (files.length > 1 ? files.length + " pages" : "") + "…", "ok");
     var ev = $("ffEvent").value ? +$("ffEvent").value : null, kind = $("ffKind").value, title = $("ffTitle").value.trim() || null;
+    var readIt = admin && ev && (kind === "teamlist" || kind === "performance");
     uploadPages("team-files", teamId + "/" + uid + "/" + Date.now(), files).then(function (paths) {
       return db.from("team_files").insert(paths.map(function (p) { return { team_id: teamId, event_id: ev, kind: kind, title: title, path: p.path, file_name: p.name }; }));
     }).then(function (r) {
       if (r && r.error) throw r.error;
-      closeForms(); loadFiles(teamId);
+      if (!readIt) return null;
+      var imgs = files.filter(function (f) { return /^image\//.test(f.type); });
+      if (!imgs.length) return null;
+      return ocrImages(imgs, function (t) { fsay("ffMsg", t + " This can take a minute.", "ok"); }).then(function (text) {
+        var lines = cleanLines(text); return lines.length ? addLines(lines, ev) : null;
+      });
+    }).then(function (res) {
+      if (res) { alert("Saved for your team. Admin: also added " + res.added + " team" + (res.added === 1 ? "" : "s") + " to that comp's list." + (res.missing.length ? " Open the comp page to fix lines that didn't match." : "")); }
+      closeForms(); loadFiles(teamId); openTeam(teamId);
     }).catch(function (err) { fsay("ffMsg", (err && err.message) || "That didn't upload. Try again."); })
       .finally(function () { btn.disabled = false; });
   });
@@ -1313,7 +1322,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).filter(function (l) { return l.length > 3 && /[a-z]{2}/i.test(l); });
   }
   // match lines to teams in the app and add them to this comp; returns the lines that didn't match
-  function addLines(lines) {
+  function addLines(lines, evId) {
+    evId = evId || (cvData && cvData.ev.id);
     var norm = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
     var spaced = function (x) { return " " + String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " "; };
     return fetchAll(function () { return db.from("teams").select("id, name, gyms(name)").eq("season", SEASON).order("id"); }).then(function (all) {
@@ -1326,7 +1336,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         if (!id) { var sl = spaced(l); for (var i = 0; i < names.length; i++) { if (sl.indexOf(names[i].sp) >= 0) { id = names[i].id; break; } } }
         if (id) { if (found.indexOf(id) < 0) found.push(id); } else missing.push(l);
       });
-      var rows = found.map(function (id) { return { team_id: id, event_id: cvData.ev.id, tentative: false }; });
+      var rows = found.map(function (id) { return { team_id: id, event_id: evId, tentative: false }; });
       return inChunks(rows, 200, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id", ignoreDuplicates: true }); })
         .then(function () { return { added: rows.length, missing: missing }; });
     });
@@ -1353,7 +1363,6 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       }).then(function (r) { if (r && r.error) throw r.error; parts.push("Posted " + files.length + (files.length === 1 ? " file" : " pages") + " for everyone to see."); loadCompFiles(evId); }))
       : Promise.resolve();
     step.then(function () {
-      if (kind !== "teamlist") return null;
       var imgs = files.filter(function (f) { return /^image\//.test(f.type); });
       return (imgs.length ? ocrImages(imgs, function (t) { casay(t + " This can take a minute.", "ok"); }) : Promise.resolve("")).then(function (text) {
         var lines = cleanLines((pasted ? pasted + "\n" : "") + text);
