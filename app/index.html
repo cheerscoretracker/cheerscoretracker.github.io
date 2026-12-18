@@ -391,7 +391,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     <section class="card" id="adminCard" hidden style="margin-top:14px">
       <h2>Admin: load data</h2>
       <p class="hint">Choose the data file Claude gives you. Loading the same file twice is safe.</p>
-      <input id="impFile" type="file" accept=".json,application/json">
+      <input id="impFile" type="file">
       <button class="go" id="impGo" type="button">Load file</button>
       <p class="msg ok" id="impMsg" role="status" hidden></p>
     </section>
@@ -981,7 +981,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   $("impGo").onclick = function () {
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
-    f.text().then(function (txt) { return importData(JSON.parse(txt), isay); }).then(function (n) {
+    f.text().then(function (txt) { var d; try { d = JSON.parse(txt); } catch (e) { throw { message: "That file isn't a data file. Choose the .json file I sent you (it ends in .json)." }; } return importData(d, isay); }).then(function (n) {
       isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
     }).catch(function (e) { isay("That file didn't load: " + ((e && e.message) || "unknown problem") + ". Nothing else was changed after that point.", "err"); })
