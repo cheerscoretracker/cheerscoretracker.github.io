@@ -409,7 +409,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (/fetch|network/i.test(t)) return "Can't connect right now. Check your signal and try again.";
     return t || "Something went wrong. Try again.";
   }
-  var PORTAL = "https://billing.stripe.com/p/login/test_cNi4gz2Lg0RX9V48Gk28800";
+  var PORTAL = "";
   var member = false, SEASON_END = "2027-06-30", FOREVER = "2099-12-31";
   var PREV = "2025-26", SEASON = "2026-27", mine = [], gym = null, uid = null, admin = false, qTimer = null;
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -627,7 +627,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (!e.target.closest("[data-upgrade]")) return;
     openPay();
   });
-  var PAY = { month: "https://buy.stripe.com/test_cNi4gz2Lg0RX9V48Gk28800", season: "https://buy.stripe.com/test_4gMcN52Lg449c3c7Cg28801" };
+  var PAY = { month: "https://buy.stripe.com/cNiaEX2KK6mVaVs3okbMQ00", season: "https://buy.stripe.com/8x27sL3OO8v3bZwe2YbMQ01" };
   function openPay() { var d = $("payDlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
   $("payClose").addEventListener("click", function () { $("payDlg").close(); });
   $("payDlg").addEventListener("click", function (e) {
