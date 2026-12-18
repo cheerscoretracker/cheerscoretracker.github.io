@@ -1298,6 +1298,53 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }
   });
 
+  /* ---------- Reading Spirit-style team list tables ---------- */
+  function lev(a, b) {
+    if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  // one table row: Program | City | State | D1/D2 | Team | Division | Total
+  function parseRow(line) {
+    var cells = line.split(/[|\[\]]/).map(function (c) {
+      return c.replace(/(^|\s)[0o~=©]+(?=\s|$)/gi, " ").replace(/^[\s\-—=~©:;.,'"`]+|[\s\-—=~©:;.,'"`]+$/g, "").replace(/\s+/g, " ").trim();
+    }).filter(function (c) { return /[a-z0-9]{2}/i.test(c); });
+    if (cells.length < 4) return null;
+    var yn = -1, YN = /(^|\s)(yes|ves|yos|yas|no|ne|mo|wo|n0|ho)$/i;
+    for (var i = 1; i < cells.length - 1; i++) if (YN.test(cells[i])) { yn = i; break; }
+    var program = cells[0], team = yn > 0 ? cells[yn + 1] : cells[4], div = yn > 0 ? (cells[yn + 2] || "") : (cells[5] || "");
+    if (!program || !team) return null;
+    if (/program|team ?name/i.test(program + team)) return { skip: true };
+    var gym = program.replace(/\s*(as|yg|a5|y6)\s*c?h\s*[a-z0-9!]{0,3}\s*$/i, "");
+    var skip = /rec ?per|recper|prep|novice|evaluat|restrict/i.test(div.replace(/\s/g, "") + " " + div);
+    return { gym: gym, team: team, skip: skip, label: gym + " " + team };
+  }
+  function fuzzyTeam(gym, team, gymKeys, gymTeams) {
+    var n = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+    var g = n(gym).replace(/(as|yg)ch\w{0,3}$/, ""), t = n(team);
+    if (g.length < 3 || t.length < 2) return null;
+    // closest gym (allow a few misread letters)
+    var best = null, bestD = 1e9;
+    gymKeys.forEach(function (k) {
+      if (Math.abs(k.length - g.length) > Math.max(3, g.length * 0.3)) return;
+      var d = lev(g, k); if (d < bestD) { bestD = d; best = k; }
+    });
+    if (!best || bestD > Math.max(2, Math.floor(g.length * 0.25))) return null;
+    // closest team in that gym
+    var tb = null, td = 1e9, second = 1e9, tlen = 0;
+    gymTeams[best].forEach(function (x) { var d = lev(t, x.n); if (d < td) { second = td; td = d; tb = x.id; tlen = x.n.length; } else if (d < second) second = d; });
+    if (!tb) return null;
+    if (td === 0) return tb;
+    var limit = Math.max(1, Math.round(Math.max(t.length, tlen) * 0.4));
+    return td <= limit && second > td ? tb : null;
+  }
+
   /* ---------- Admin: one button to add a team list or schedule to a comp ---------- */
   var caTimer = null, ocrLoad = null;
   function casay(t, kind) { fsay("caMsg", t, kind); }
@@ -1312,14 +1359,28 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var base = new URL("ocr/", location.href).href;
       return Tesseract.createWorker("eng", 1, { workerPath: base + "worker.min.js", corePath: base, langPath: base, gzip: true, workerBlobURL: false });
     }).then(function (worker) {
-      var out = [], p = Promise.resolve();
-      sources.forEach(function (src, i) { p = p.then(function () { step("Reading page " + (i + 1) + " of " + sources.length + "…"); return worker.recognize(src); }).then(function (r) { out.push(r.data.text); }); });
+      var out = [], p = worker.setParameters({ tessedit_pageseg_mode: "6", preserve_interword_spaces: "1" });
+      sources.forEach(function (src, i) { p = p.then(function () { step("Reading page " + (i + 1) + " of " + sources.length + "…"); return prepImage(src); }).then(function (img) { return worker.recognize(img); }).then(function (r) { out.push(r.data.text); }); });
       return p.then(function () { worker.terminate(); return out.join("\n"); }, function (e) { worker.terminate(); throw e; });
     });
   }
+  // enlarge and gray the picture so small table text reads cleanly
+  function prepImage(src) {
+    var load = typeof src === "string"
+      ? new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { res(im); }; im.onerror = rej; im.src = src; })
+      : (window.createImageBitmap ? createImageBitmap(src) : new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = URL.createObjectURL(src); }));
+    return load.then(function (im) {
+      var w = im.width, h = im.height, k = Math.min(4, Math.max(1, 2800 / w));
+      var c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      var x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height);
+      var d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (var i = 0; i < px.length; i += 4) { var g = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; px[i] = px[i + 1] = px[i + 2] = g; }
+      x.putImageData(d, 0, 0); return c;
+    }).catch(function () { return src; });
+  }
   function cleanLines(text) {
     return String(text || "").split(/\n+/).map(function (l) {
-      return l.replace(/\b\d{1,2}:\d{2}\s*(am|pm)?\b/gi, " ").replace(/[|_~*•]+/g, " ").replace(/^\s*\d+[.)]?\s+/, "").replace(/\s+/g, " ").trim();
+      return l.replace(/\b\d{1,2}:\d{2}\s*(am|pm)?\b/gi, " ").replace(/[_~*•©]+/g, " ").replace(/^\s*\d+[.)]?\s+/, "").replace(/\s+/g, " ").trim();
     }).filter(function (l) { return l.length > 3 && /[a-z]{2}/i.test(l); });
   }
   // match lines to teams in the app and add them to this comp; returns the lines that didn't match
@@ -1331,11 +1392,21 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var byFull = {}, names = [];
       all.forEach(function (t) { byFull[norm(teamLabel(t))] = t.id; var sp = spaced(teamLabel(t)); if (sp.length > 6) names.push({ sp: sp, id: t.id }); });
       names.sort(function (a, b) { return b.sp.length - a.sp.length; });
+      var gymTeams = {}, gymKeys = [];
+      all.forEach(function (t) { var g = norm(t.gyms ? t.gyms.name : ""); if (!g) return; if (!gymTeams[g]) { gymTeams[g] = []; gymKeys.push(g); } gymTeams[g].push({ n: norm(t.name), id: t.id }); });
       var found = [], missing = [];
       lines.forEach(function (l) {
         var id = byFull[norm(l)];
-        if (!id) { var sl = spaced(l); for (var i = 0; i < names.length; i++) { if (sl.indexOf(names[i].sp) >= 0) { id = names[i].id; break; } } }
-        if (id) { if (found.indexOf(id) < 0) found.push(id); } else missing.push(l);
+        if (!id && /\|/.test(l)) {
+          var row = parseRow(l);
+          if (row) {
+            if (row.skip) return;                       // rec, prep and novice teams: not tracked
+            id = fuzzyTeam(row.gym, row.team, gymKeys, gymTeams);
+            if (!id) { missing.push(row.label); return; }
+          }
+        }
+        if (!id) { var sl = spaced(l.replace(/\|/g, " ")); for (var i = 0; i < names.length; i++) { if (sl.indexOf(names[i].sp) >= 0) { id = names[i].id; break; } } }
+        if (id) { if (found.indexOf(id) < 0) found.push(id); } else if (!/\|/.test(l)) missing.push(l);
       });
       var rows = found.map(function (id) { return { team_id: id, event_id: evId, tentative: false }; });
       return inChunks(rows, 200, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id", ignoreDuplicates: true }); })
