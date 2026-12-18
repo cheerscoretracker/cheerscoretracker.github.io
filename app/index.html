@@ -860,13 +860,30 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var key = function (g, t) { return low(g) + "|" + low(t); };
     var wantGyms = {}, wantTeams = {};
     progress = progress || function () {};
-    (d.results || []).concat(d.schedule || []).forEach(function (r) {
-      if (!wantGyms[low(r.gym)]) wantGyms[low(r.gym)] = r.gym;
-      var k = key(r.gym, r.team); if (!wantTeams[k]) wantTeams[k] = { gym: r.gym, team: r.team, division: r.division || null };
-    });
     progress("Checking gyms…");
     return fetchAll(function () { return db.from("gyms").select("id, name").order("id"); }).then(function (rows) {
       rows.forEach(function (g) { gyms[low(g.name)] = g.id; gymName[g.id] = low(g.name); });
+      /* rows with "whole" (gym and team run together, as in a team list PDF): split at the longest gym we already know */
+      var nrm = function (x) { return low(x).replace(/[^a-z0-9]+/g, " ").trim(); };
+      var known = rows.map(function (g) { return { n: nrm(g.name), name: g.name }; }).filter(function (g) { return g.n; }).sort(function (a, b) { return b.n.length - a.n.length; });
+      (d.schedule || []).forEach(function (r) {
+        if (!r.whole) return;
+        var w = nrm(r.whole);
+        for (var i = 0; i < known.length; i++) {
+          var g = known[i];
+          if (w.indexOf(g.n + " ") === 0) {
+            var words = g.n.split(" ").length, parts = String(r.whole).trim().split(/\s+/), seen = 0, cut = 0;
+            for (var j = 0; j < parts.length && seen < words; j++) { if (nrm(parts[j])) seen += nrm(parts[j]).split(" ").length; cut = j + 1; }
+            var rest = parts.slice(cut).join(" ").replace(/^[-–\s]+/, "").trim();
+            if (rest) { r.gym = g.name; r.team = rest; }
+            break;
+          }
+        }
+      });
+      (d.results || []).concat(d.schedule || []).forEach(function (r) {
+        if (!wantGyms[low(r.gym)]) wantGyms[low(r.gym)] = r.gym;
+        var k = key(r.gym, r.team); if (!wantTeams[k]) wantTeams[k] = { gym: r.gym, team: r.team, division: r.division || null };
+      });
       var add = Object.keys(wantGyms).filter(function (g) { return !gyms[g]; }).map(function (g) { return { name: wantGyms[g] }; });
       progress("Adding " + add.length + " gyms…");
       return inChunks(add, 500, function (part) { return db.from("gyms").insert(part).select("id, name"); });
