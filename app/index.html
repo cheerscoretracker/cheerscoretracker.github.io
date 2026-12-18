@@ -589,6 +589,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("tvBody").appendChild(div);
   }
 
+  function divKey(d) { return String(d || "").toLowerCase().replace(/[^a-z0-9.]/g, ""); }
   /* show the first few rows of a long list, with a button for the rest */
   function cutTable(rowsHtml, n, headHtml) {
     var keep = 3;
@@ -612,7 +613,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).then(function (rows) {
       var byEv = {}, tids = {};
       rows.forEach(function (r) {
-        var t = r.teams; if (!t || t.id === id || t.division !== division) return;
+        var t = r.teams; if (!t || t.id === id || divKey(t.division) !== divKey(division)) return;
         (byEv[r.event_id] = byEv[r.event_id] || []).push({ t: t, tentative: r.tentative }); tids[t.id] = 1;
       });
       var names = boxes.map(function (b) { return b.dataset.name; }).filter(Boolean);
@@ -646,7 +647,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           list.sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); });
           var going = {}; list.forEach(function (m) { going[m.x.t.id] = 1; });
           var likely = lastRows.filter(function (r) { return r.ename === box.dataset.name && r.teams.id !== id && !going[r.teams.id]; });
-          var likelyHtml = likely.length ? '<p class="small" style="margin:10px 0 4px"><b>Went last year</b> · ' + likely.length + ' teams, likely back, not confirmed</p>' + cutTable(likely.sort(function (a, b) { return (a.place || 99) - (b.place || 99); }).map(function (r) {
+          var likelyHtml = likely.length ? '<p class="small" style="margin:10px 0 4px"><b>Went last year</b> · ' + likely.length + (likely.length === 1 ? " team" : " teams") + ', likely back, not confirmed</p>' + cutTable(likely.sort(function (a, b) { return (a.place || 99) - (b.place || 99); }).map(function (r) {
             var st = stats[r.teams.id];
             return "<tr><td></td><td>" + esc((r.teams.gyms ? r.teams.gyms.name + " " : "") + r.teams.name) + bidPills(r.teams.id) + "<br><small>Last year here: " + (r.place ? ord(r.place) : "competed") + (r.score != null ? ", " + fmt(r.score) : "") + "</small></td><td>" + (st && st.n ? fmt(st.sum / st.n) : "—") + "</td></tr>";
           }), likely.length) : "";
