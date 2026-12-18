@@ -388,6 +388,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
   function today() { var n = new Date(); return n.getFullYear() + "-" + ("0" + (n.getMonth() + 1)).slice(-2) + "-" + ("0" + n.getDate()).slice(-2); }
   function fmt(x) { return x == null ? "" : Number(x).toFixed(2); }
+  // a few comps (like The MAJORS) score out of more than 100; keep those out of averages and rankings
+  function std(x) { return x != null && Number(x) <= 100.5; }
   function closeTeam() { curTeam = null; closeForms(); $("teamView").hidden = true; $("mineCard").hidden = false; }
   var curTeam = null, lastSeason = [];
   function openTeam(id) {
@@ -426,7 +428,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   function drawTeam(id, evs, mineRes, field) {
     var now = today(), list = Object.keys(evs).map(function (k) { return evs[k]; });
     list.sort(function (a, b) { return String(a.ev.start_date || "9999").localeCompare(String(b.ev.start_date || "9999")); });
-    var scores = Object.keys(mineRes).map(function (k) { return mineRes[k]; }).filter(function (r) { return r.score != null; });
+    var scores = Object.keys(mineRes).map(function (k) { return mineRes[k]; }).filter(function (r) { return std(r.score); });
     var avg = scores.length ? scores.reduce(function (a, r) { return a + Number(r.score); }, 0) / scores.length : null;
     var best = scores.slice().sort(function (a, b) { return b.score - a.score; })[0];
     var myBids = (bidMap && bidMap[id]) || [];
@@ -462,7 +464,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     divLast = [id, division, rows];
     var by = {};
     rows.forEach(function (r) {
-      if (r.score == null || !r.teams) return;
+      if (!std(r.score) || !r.teams) return;
       var b = by[r.team_id] || (by[r.team_id] = { id: r.team_id, name: (r.teams.gyms ? r.teams.gyms.name + " " : "") + r.teams.name, n: 0, sum: 0, best: 0 });
       b.n++; b.sum += Number(r.score); b.best = Math.max(b.best, Number(r.score));
     });
@@ -485,10 +487,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var old = $("tvLast"); if (old) old.remove();
     if (!lastSeason.length) return;
     var rows = lastSeason.slice().sort(function (a, b) { return String(a.events.start_date).localeCompare(String(b.events.start_date)); });
-    var sc = rows.filter(function (r) { return r.score != null; }), avg = sc.length ? sc.reduce(function (a, r) { return a + Number(r.score); }, 0) / sc.length : null;
+    var sc = rows.filter(function (r) { return std(r.score); }), avg = sc.length ? sc.reduce(function (a, r) { return a + Number(r.score); }, 0) / sc.length : null;
     var div = document.createElement("div"); div.id = "tvLast"; div.className = "comp";
     div.innerHTML = '<h3>Last season (2025–26)</h3><p class="when">' + rows.length + " comp" + (rows.length === 1 ? "" : "s") + (avg != null ? " · average " + fmt(avg) : "") + '</p><table class="field">' +
-      rows.map(function (r) { return "<tr><td>" + (r.place ? ord(r.place) : "") + "</td><td>" + esc(r.events.name) + "<br><small>" + esc(r.division || "") + "</small></td><td>" + fmt(r.score) + "</td></tr>"; }).join("") + "</table>";
+      rows.map(function (r) { return "<tr><td>" + (r.place ? ord(r.place) : "") + "</td><td>" + esc(r.events.name) + "<br><small>" + esc(r.division || "") + (r.score != null && !std(r.score) ? " · different scoring scale, not in average" : "") + "</small></td><td>" + fmt(r.score) + "</td></tr>"; }).join("") + "</table>";
     $("tvBody").appendChild(div);
   }
 
@@ -524,7 +526,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           if (r.team_id === id) { mineByEv[r.event_id] = r; return; }
           var st = stats[r.team_id] || (stats[r.team_id] = { n: 0, sum: 0, best: 0, rows: [] });
           st.rows.push(r);
-          if (r.score != null) { st.n++; st.sum += Number(r.score); st.best = Math.max(st.best, Number(r.score)); }
+          if (std(r.score)) { st.n++; st.sum += Number(r.score); st.best = Math.max(st.best, Number(r.score)); }
         });
         boxes.forEach(function (box) {
           var list = (byEv[+box.dataset.mu] || []).map(function (x) {
