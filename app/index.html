@@ -179,11 +179,33 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <div class="stats" id="tvStats"></div>
       <div id="tvDiv"></div>
       <div id="tvBody"></div>
+      <div id="tvFiles" class="comp" hidden></div>
       <div id="tvActions" class="actions">
+        <button class="go" id="fileOpen" type="button" style="margin-bottom:10px">Upload a schedule</button>
         <button class="go" id="scoreOpen" type="button">Add a score</button>
         <button class="go plain" id="compOpen" type="button" style="margin-top:10px">Add a comp to our schedule</button>
         <button class="go plain" id="cmpOpen" type="button" style="margin-top:10px">Compare with another team</button>
       </div>
+
+      <form id="fileForm" class="sub" hidden novalidate>
+        <h3>Upload a schedule</h3>
+        <p class="hint">Only parents following this team can see it.</p>
+        <label for="ffKind">What is it?</label>
+        <select id="ffKind">
+          <option value="performance">Performance order (times for every team)</option>
+          <option value="gym">Our gym's schedule (call times, warm-ups, hotel)</option>
+          <option value="season">Season comp list</option>
+        </select>
+        <label for="ffEvent">Which comp? (optional)</label>
+        <select id="ffEvent"></select>
+        <label for="ffTitle">Short note (optional)</label>
+        <input id="ffTitle" maxlength="80" placeholder="Like Day 2 times, updated Thursday">
+        <label for="ffFile">PDF, photo or screenshot</label>
+        <input id="ffFile" type="file" accept="application/pdf,image/*">
+        <button class="go" type="submit">Upload</button>
+        <button class="go plain" type="button" id="fileCancel" style="margin-top:10px">Cancel</button>
+        <p class="msg" id="ffMsg" role="status" hidden></p>
+      </form>
 
       <div id="cmpBox" class="sub" hidden>
         <h3>Compare</h3>
@@ -438,7 +460,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var divReq = t.division
         ? fetchAll(function () { return db.from("results").select("team_id, score, teams(name, gyms(name)), events!inner(season)").eq("division", t.division).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (rows) { return { data: rows }; }, function () { return { data: [] }; })
         : Promise.resolve({ data: [] });
-      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); drawLast(); loadMatchups(id, t.division, mineRes); });
+      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); drawLast(); loadFiles(id); loadMatchups(id, t.division, mineRes); });
     });
   }
   function drawTeam(id, evs, mineRes, field) {
@@ -765,7 +787,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
 
   /* ---------- Parents: add a score or a comp ---------- */
   var evCache = null;
-  function closeForms() { ["scoreForm", "compForm", "cmpBox"].forEach(function (f) { $(f).hidden = true; }); $("tvActions").hidden = false; }
+  function closeForms() { ["scoreForm", "compForm", "cmpBox", "fileForm"].forEach(function (f) { $(f).hidden = true; }); $("tvActions").hidden = false; }
   function loadEvents() {
     if (evCache) return Promise.resolve(evCache);
     return fetchAll(function () { return db.from("events").select("id, name, city, start_date, end_date, status").eq("season", SEASON).order("start_date"); })
@@ -995,6 +1017,72 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       $("cmpOut").innerHTML = html;
     }).catch(function () { $("cmpOut").innerHTML = '<p class="msg err">Couldn\'t compare. Try again.</p>'; });
   }
+
+  /* ---------- Team files: performance orders, gym schedules, season comp lists ---------- */
+  var KIND = { performance: "Performance order", gym: "Gym schedule", season: "Season comp list" };
+  function loadFiles(id) {
+    var box = $("tvFiles");
+    db.from("team_files").select("id, kind, title, path, file_name, uploaded_by, created_at, events(name, start_date, end_date)").eq("team_id", id).order("created_at", { ascending: false }).then(function (r) {
+      if (curTeam !== id) return;
+      if (r.error) { box.hidden = true; return; }
+      var rows = r.data || [];
+      box.hidden = !rows.length;
+      box.innerHTML = '<h3>Schedules and files</h3><ul class="list">' + rows.map(function (f) {
+        var d = new Date(f.created_at);
+        return '<li><span><b>' + esc(KIND[f.kind] || "File") + (f.events ? " · " + esc(f.events.name) : "") + '</b><small>' + esc(f.title || "") + (isNaN(d) ? "" : (f.title ? " · " : "") + "Added " + MON[d.getMonth()] + " " + d.getDate()) + '</small></span><span style="white-space:nowrap">' +
+          '<button class="rm" type="button" data-fopen="' + esc(f.path) + '">Open</button>' +
+          ((f.uploaded_by === uid || admin) ? ' <button class="rm del" type="button" data-fdel="' + f.id + '" data-fpath="' + esc(f.path) + '" aria-label="Delete">✕</button>' : "") + "</span></li>";
+      }).join("") + "</ul>";
+    });
+  }
+  $("tvFiles").addEventListener("click", function (e) {
+    var o = e.target.closest("[data-fopen]"), d = e.target.closest("[data-fdel]");
+    if (o) {
+      var w = window.open("", "_blank");
+      db.storage.from("team-files").createSignedUrl(o.dataset.fopen, 600).then(function (r) {
+        if (r.data && r.data.signedUrl) { if (w) w.location = r.data.signedUrl; else location.href = r.data.signedUrl; }
+        else { if (w) w.close(); alert("Couldn't open that file."); }
+      });
+    } else if (d) {
+      if (!confirm("Delete this file for everyone on the team?")) return;
+      d.disabled = true;
+      db.from("team_files").delete().eq("id", +d.dataset.fdel).then(function (r) {
+        if (r.error) { d.disabled = false; alert("That didn't delete. Try again."); return; }
+        db.storage.from("team-files").remove([d.dataset.fpath]);
+        loadFiles(curTeam);
+      });
+    }
+  });
+  $("fileOpen").onclick = function () {
+    closeForms(); $("tvActions").hidden = true; $("fileForm").hidden = false;
+    $("ffTitle").value = ""; $("ffFile").value = ""; $("ffKind").value = "performance"; fsay("ffMsg", "");
+    $("ffEvent").innerHTML = "<option>Loading…</option>";
+    loadEvents().then(function (rows) {
+      var now = today();
+      var soon = rows.filter(function (e) { return (e.end_date || e.start_date || "9999") >= now; });
+      $("ffEvent").innerHTML = '<option value="">Not for one comp</option>' + soon.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + (e.start_date ? " (" + when(e) + ")" : "") + "</option>"; }).join("");
+    });
+    $("fileForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  $("fileCancel").onclick = closeForms;
+  $("ffKind").onchange = function () { if (this.value === "season") $("ffEvent").value = ""; };
+  $("fileForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var f = $("ffFile").files[0], teamId = curTeam;
+    if (!f) { fsay("ffMsg", "Choose the PDF, photo or screenshot."); return; }
+    if (f.size > 15 * 1024 * 1024) { fsay("ffMsg", "That file is too big. Use one under 15 MB."); return; }
+    var ext = (f.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || (f.type === "application/pdf" ? "pdf" : "jpg");
+    var path = teamId + "/" + uid + "/" + Date.now() + "." + ext;
+    var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; fsay("ffMsg", "Uploading…", "ok");
+    db.storage.from("team-files").upload(path, f, { contentType: f.type || "application/octet-stream" }).then(function (r) {
+      if (r.error) throw { message: /row-level|not allowed|unauthorized|policy/i.test(r.error.message) ? "Only parents following this team can upload for it." : "The file didn't upload. Try again." };
+      return db.from("team_files").insert({ team_id: teamId, event_id: $("ffEvent").value ? +$("ffEvent").value : null, kind: $("ffKind").value, title: $("ffTitle").value.trim() || null, path: path, file_name: f.name.slice(0, 120) });
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      closeForms(); loadFiles(teamId);
+    }).catch(function (err) { fsay("ffMsg", (err && err.message) || "That didn't upload. Try again."); })
+      .finally(function () { btn.disabled = false; });
+  });
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
