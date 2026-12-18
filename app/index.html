@@ -206,8 +206,8 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         <select id="ffEvent"></select>
         <label for="ffTitle">Short note (optional)</label>
         <input id="ffTitle" maxlength="80" placeholder="Like Day 2 times, updated Thursday">
-        <label for="ffFile">PDF, photo or screenshot</label>
-        <input id="ffFile" type="file" accept="application/pdf,image/*">
+        <label for="ffFile">PDF, photos or screenshots (you can pick several pages)</label>
+        <input id="ffFile" type="file" accept="application/pdf,image/*" multiple>
         <button class="go" type="submit">Upload</button>
         <button class="go plain" type="button" id="fileCancel" style="margin-top:10px">Cancel</button>
         <p class="msg" id="ffMsg" role="status" hidden></p>
@@ -280,7 +280,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           <label for="cuKind">What is it?</label>
           <select id="cuKind"><option value="teamlist">Team list</option><option value="schedule">Schedule / performance order</option><option value="other">Other</option></select>
           <label for="cuTitle">Short note (optional)</label><input id="cuTitle" maxlength="80" placeholder="Like Day 1, early list">
-          <label for="cuFile">PDF, photo or screenshot</label><input id="cuFile" type="file" accept="application/pdf,image/*">
+          <label for="cuFile">PDF, photos or screenshots (you can pick several pages)</label><input id="cuFile" type="file" accept="application/pdf,image/*" multiple>
           <button class="go" type="submit">Post it</button>
           <button class="go plain" type="button" id="cuCancel" style="margin-top:10px">Cancel</button>
           <p class="msg" id="cuMsg" role="status" hidden></p>
@@ -1072,6 +1072,42 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).catch(function () { $("cmpOut").innerHTML = '<p class="msg err">Couldn\'t compare. Try again.</p>'; });
   }
 
+  /* ---------- Multi-page uploads ---------- */
+  function uploadPages(bucket, base, files) {
+    var paths = [], p = Promise.resolve();
+    files.forEach(function (f, i) {
+      var ext = (f.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || (f.type === "application/pdf" ? "pdf" : "jpg");
+      var path = base + (files.length > 1 ? "-p" + (i + 1) : "") + "." + ext;
+      p = p.then(function () {
+        return db.storage.from(bucket).upload(path, f, { contentType: f.type || "application/octet-stream" }).then(function (r) {
+          if (r.error) throw { message: "Page " + (i + 1) + " didn't upload. Try again." };
+          paths.push({ path: path, name: f.name.slice(0, 120) });
+        });
+      });
+    });
+    return p.then(function () { return paths; });
+  }
+  function checkPages(files, max) {
+    if (!files.length) return "Choose the PDF, photos or screenshots.";
+    if (files.length > 20) return "That's a lot of pages. Upload 20 or fewer at a time.";
+    var big = files.filter(function (f) { return f.size > max * 1024 * 1024; })[0];
+    return big ? '"' + big.name + '" is too big. Use files under ' + max + " MB." : "";
+  }
+  function groupPosts(rows) {
+    var out = [], byKey = {};
+    rows.forEach(function (r) {
+      var key = String(r.path).replace(/-p\d+\.[a-z0-9]+$/, "").replace(/\.[a-z0-9]+$/, "");
+      if (!byKey[key]) { byKey[key] = { first: r, pages: [] }; out.push(byKey[key]); }
+      byKey[key].pages.push(r);
+    });
+    out.forEach(function (g) { g.pages.sort(function (a, b) { return String(a.path).localeCompare(String(b.path), undefined, { numeric: true }); }); });
+    return out;
+  }
+  function pageButtons(g, attr) {
+    return g.pages.length === 1 ? '<button class="rm" type="button" ' + attr + '="' + esc(g.pages[0].path) + '">Open</button>'
+      : g.pages.map(function (p, i) { return '<button class="rm" type="button" ' + attr + '="' + esc(p.path) + '" style="margin:2px">' + (i + 1) + "</button>"; }).join("");
+  }
+
   /* ---------- Team files: performance orders, gym schedules, season comp lists ---------- */
   var KIND = { teamlist: "Team list", performance: "Performance order", gym: "Gym schedule", season: "Season comp list" };
   function loadFiles(id) {
@@ -1081,11 +1117,11 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       if (r.error) { box.hidden = true; return; }
       var rows = r.data || [];
       box.hidden = !rows.length;
-      box.innerHTML = '<h3>Schedules and files</h3><ul class="list">' + rows.map(function (f) {
-        var d = new Date(f.created_at);
-        return '<li><span><b>' + esc(KIND[f.kind] || "File") + (f.events ? " · " + esc(f.events.name) : "") + '</b><small>' + esc(f.title || "") + (isNaN(d) ? "" : (f.title ? " · " : "") + "Added " + MON[d.getMonth()] + " " + d.getDate()) + '</small></span><span style="white-space:nowrap">' +
-          '<button class="rm" type="button" data-fopen="' + esc(f.path) + '">Open</button>' +
-          ((f.uploaded_by === uid || admin) ? ' <button class="rm del" type="button" data-fdel="' + f.id + '" data-fpath="' + esc(f.path) + '" aria-label="Delete">✕</button>' : "") + "</span></li>";
+      box.innerHTML = '<h3>Schedules and files</h3><ul class="list">' + groupPosts(rows).map(function (g) {
+        var f = g.first, d = new Date(f.created_at), n = g.pages.length;
+        return '<li><span><b>' + esc(KIND[f.kind] || "File") + (f.events ? " · " + esc(f.events.name) : "") + '</b><small>' + esc(f.title || "") + (isNaN(d) ? "" : (f.title ? " · " : "") + "Added " + MON[d.getMonth()] + " " + d.getDate()) + (n > 1 ? " · " + n + " pages" : "") + '</small></span><span style="text-align:right">' +
+          pageButtons(g, "data-fopen") +
+          ((f.uploaded_by === uid || admin) ? ' <button class="rm del" type="button" data-fdel="' + g.pages.map(function (p) { return p.id; }).join(",") + '" data-fpath="' + esc(g.pages.map(function (p) { return p.path; }).join("|")) + '" aria-label="Delete">✕</button>' : "") + "</span></li>";
       }).join("") + "</ul>";
     });
   }
@@ -1100,9 +1136,9 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     } else if (d) {
       if (!confirm("Delete this file for everyone on the team?")) return;
       d.disabled = true;
-      db.from("team_files").delete().eq("id", +d.dataset.fdel).then(function (r) {
+      db.from("team_files").delete().in("id", d.dataset.fdel.split(",").map(Number)).then(function (r) {
         if (r.error) { d.disabled = false; alert("That didn't delete. Try again."); return; }
-        db.storage.from("team-files").remove([d.dataset.fpath]);
+        db.storage.from("team-files").remove(d.dataset.fpath.split("|"));
         loadFiles(curTeam);
       });
     }
@@ -1122,15 +1158,12 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   $("ffKind").onchange = function () { if (this.value === "season") $("ffEvent").value = ""; };
   $("fileForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var f = $("ffFile").files[0], teamId = curTeam;
-    if (!f) { fsay("ffMsg", "Choose the PDF, photo or screenshot."); return; }
-    if (f.size > 15 * 1024 * 1024) { fsay("ffMsg", "That file is too big. Use one under 15 MB."); return; }
-    var ext = (f.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || (f.type === "application/pdf" ? "pdf" : "jpg");
-    var path = teamId + "/" + uid + "/" + Date.now() + "." + ext;
-    var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; fsay("ffMsg", "Uploading…", "ok");
-    db.storage.from("team-files").upload(path, f, { contentType: f.type || "application/octet-stream" }).then(function (r) {
-      if (r.error) throw { message: /row-level|not allowed|unauthorized|policy/i.test(r.error.message) ? "Only parents following this team can upload for it." : "The file didn't upload. Try again." };
-      return db.from("team_files").insert({ team_id: teamId, event_id: $("ffEvent").value ? +$("ffEvent").value : null, kind: $("ffKind").value, title: $("ffTitle").value.trim() || null, path: path, file_name: f.name.slice(0, 120) });
+    var files = [].slice.call($("ffFile").files), teamId = curTeam, bad = checkPages(files, 15);
+    if (bad) { fsay("ffMsg", bad); return; }
+    var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; fsay("ffMsg", "Uploading " + (files.length > 1 ? files.length + " pages" : "") + "…", "ok");
+    var ev = $("ffEvent").value ? +$("ffEvent").value : null, kind = $("ffKind").value, title = $("ffTitle").value.trim() || null;
+    uploadPages("team-files", teamId + "/" + uid + "/" + Date.now(), files).then(function (paths) {
+      return db.from("team_files").insert(paths.map(function (p) { return { team_id: teamId, event_id: ev, kind: kind, title: title, path: p.path, file_name: p.name }; }));
     }).then(function (r) {
       if (r && r.error) throw r.error;
       closeForms(); loadFiles(teamId);
@@ -1300,10 +1333,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var box = $("cvFiles"), rows = (r && r.data) || [];
       if (!cvData || cvData.ev.id !== evId) { if (!rows.length) { box.hidden = true; return; } }
       box.hidden = !rows.length;
-      box.innerHTML = '<h3>Team lists and schedules</h3><ul class="list">' + rows.map(function (f) {
-        var d = new Date(f.created_at);
-        return '<li><span><b>' + esc(CKIND[f.kind] || "File") + '</b><small>' + esc(f.title || "") + (isNaN(d) ? "" : (f.title ? " · " : "") + "Posted " + MON[d.getMonth()] + " " + d.getDate()) + '</small></span><span style="white-space:nowrap"><button class="rm" type="button" data-copen="' + esc(f.path) + '">Open</button>' +
-          (admin ? ' <button class="rm del" type="button" data-cdel="' + f.id + '" data-cpath="' + esc(f.path) + '" aria-label="Delete">✕</button>' : "") + "</span></li>";
+      box.innerHTML = '<h3>Team lists and schedules</h3><ul class="list">' + groupPosts(rows).map(function (g) {
+        var f = g.first, d = new Date(f.created_at), n = g.pages.length;
+        return '<li><span><b>' + esc(CKIND[f.kind] || "File") + '</b><small>' + esc(f.title || "") + (isNaN(d) ? "" : (f.title ? " · " : "") + "Posted " + MON[d.getMonth()] + " " + d.getDate()) + (n > 1 ? " · " + n + " pages" : "") + '</small></span><span style="text-align:right">' + pageButtons(g, "data-copen") +
+          (admin ? ' <button class="rm del" type="button" data-cdel="' + g.pages.map(function (p) { return p.id; }).join(",") + '" data-cpath="' + esc(g.pages.map(function (p) { return p.path; }).join("|")) + '" aria-label="Delete">✕</button>' : "") + "</span></li>";
       }).join("") + "</ul>";
     });
   }
@@ -1317,21 +1350,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     } else if (d) {
       if (!confirm("Delete this file from the comp page?")) return;
       d.disabled = true;
-      db.from("comp_files").delete().eq("id", +d.dataset.cdel).then(function () { db.storage.from("comp-files").remove([d.dataset.cpath]); if (cvData) loadCompFiles(cvData.ev.id); });
+      db.from("comp_files").delete().in("id", d.dataset.cdel.split(",").map(Number)).then(function () { db.storage.from("comp-files").remove(d.dataset.cpath.split("|")); if (cvData) loadCompFiles(cvData.ev.id); });
     }
   });
   $("cvUpOpen").onclick = function () { $("cvUpOpen").hidden = true; $("cvUp").hidden = false; $("cuTitle").value = ""; $("cuFile").value = ""; fsay("cuMsg", ""); };
   $("cuCancel").onclick = function () { $("cvUp").hidden = true; $("cvUpOpen").hidden = false; };
   $("cvUp").addEventListener("submit", function (e) {
     e.preventDefault();
-    var f = $("cuFile").files[0]; if (!f || !cvData) { fsay("cuMsg", "Choose the PDF, photo or screenshot."); return; }
-    if (f.size > 15 * 1024 * 1024) { fsay("cuMsg", "That file is too big. Use one under 15 MB."); return; }
-    var evId = cvData.ev.id, ext = (f.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "pdf";
-    var path = evId + "/" + Date.now() + "." + ext, btn = this.querySelector('button[type="submit"]');
-    btn.disabled = true; fsay("cuMsg", "Posting…", "ok");
-    db.storage.from("comp-files").upload(path, f, { contentType: f.type || "application/octet-stream" }).then(function (r) {
-      if (r.error) throw { message: "The file didn't upload. Try again." };
-      return db.from("comp_files").insert({ event_id: evId, kind: $("cuKind").value, title: $("cuTitle").value.trim() || null, path: path, file_name: f.name.slice(0, 120) });
+    var files = [].slice.call($("cuFile").files), bad = checkPages(files, 15);
+    if (!cvData) return; if (bad) { fsay("cuMsg", bad); return; }
+    var evId = cvData.ev.id, btn = this.querySelector('button[type="submit"]'), kind = $("cuKind").value, title = $("cuTitle").value.trim() || null;
+    btn.disabled = true; fsay("cuMsg", "Posting " + (files.length > 1 ? files.length + " pages" : "") + "…", "ok");
+    uploadPages("comp-files", evId + "/" + Date.now(), files).then(function (paths) {
+      return db.from("comp_files").insert(paths.map(function (p) { return { event_id: evId, kind: kind, title: title, path: p.path, file_name: p.name }; }));
     }).then(function (r) {
       if (r && r.error) throw r.error;
       $("cvUp").hidden = true; $("cvUpOpen").hidden = false; loadCompFiles(evId);
