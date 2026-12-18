@@ -137,6 +137,7 @@ textarea { resize: vertical; }
 .instTabs button[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .instSteps { padding-left: 20px; margin: 8px 0; }
 .instSteps li { margin: 0 0 8px; }
+.sizeSel { font: 600 13px var(--font-body); border: 1px dashed var(--muted); border-radius: 999px; padding: 2px 6px; background: #fff; color: var(--muted); }
 #payDlg::backdrop { background: rgba(0,0,0,.45); }
 #payDlg h2 { margin: 0 0 6px; font-size: 20px; }
 #payDlg .go { margin-top: 12px; }
@@ -224,6 +225,16 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <button class="link" id="tvBack" type="button" style="padding:0 0 10px">← My teams</button>
       <h2 id="tvName"></h2>
       <p class="hint" id="tvSub"></p>
+      <div id="tvEdit" hidden>
+        <button class="link" type="button" id="tvEditOpen" style="padding:0 0 8px">Admin: edit name or division</button>
+        <div id="tvEditBox" hidden style="margin-bottom:12px">
+          <label for="teName">Team name</label><input id="teName" maxlength="60">
+          <label for="teDiv">Division</label><input id="teDiv" maxlength="60" placeholder="L5 Senior Small">
+          <p class="small">Add the size at the end (XSmall, Small, Medium, Large) so it matches the right teams.</p>
+          <button class="go" type="button" id="teSave">Save</button>
+          <p class="msg" id="teMsg" role="status" hidden></p>
+        </div>
+      </div>
       <div class="stats" id="tvStats"></div>
       <div id="tvDiv"></div>
       <div id="tvBody"></div>
@@ -617,6 +628,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     closePicker(); $("mineCard").hidden = true; $("addOpen").hidden = true; $("teamView").hidden = false;
     $("tvName").textContent = t.name;
     $("tvSub").textContent = (t.gyms ? t.gyms.name : "") + (t.division ? " · " + t.division : "");
+    $("tvEdit").hidden = !admin; $("tvEditBox").hidden = true; $("teName").value = t.name || ""; $("teDiv").value = t.division || "";
     divAll = false; $("tvDiv").innerHTML = ""; $("tvStats").innerHTML = ""; $("tvBody").innerHTML = '<p class="hint">Loading…</p>';
     window.scrollTo(0, 0);
     Promise.all([
@@ -830,7 +842,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           box.innerHTML = '<p class="small" style="margin:8px 0 4px"><b>Who you\'ll face</b> · ' + list.length + ' team' + (list.length === 1 ? "" : "s") + ' so far</p>' +
             cutTable(list.map(function (m, i) {
               var t = m.x.t, h2h = (m.w || m.l) ? '<br><small>Head to head: you ' + m.w + "–" + m.l + "</small>" : "";
-              return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + (m.x.noSize ? ' <span class="tag">size not listed</span>' : "") + h2h + "</td><td>" +
+              return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + (m.x.noSize ? (admin ? ' <select class="sizeSel" data-setsize="' + t.id + '" data-div="' + esc(t.division || "") + '" aria-label="Set size for ' + esc(t.name) + '"><option value="">size not listed ▾</option><option>XSmall</option><option>Small</option><option>Medium</option><option>Large</option></select>' : ' <span class="tag">size not listed</span>') : "") + h2h + "</td><td>" +
                 (m.avg == null ? "—" : fmt(m.avg) + "<br><small>(" + fmt(m.best) + ")</small>") + "</td></tr>";
             }), list.length, '<tr><td></td><td class="small">Team</td><td class="small">Avg (best)</td></tr>') + likelyHtml;
         });
@@ -1742,6 +1754,30 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     });
   }
   $("usRefresh").onclick = function () { loadUsage(); };
+  function saveTeam(id, patch) {
+    return db.from("teams").update(patch).eq("id", id).select("id, name, division").then(function (r) {
+      if (r.error || !r.data || !r.data.length) throw { message: (r.error && r.error.message) || "Only the admin can change teams." };
+      mine.forEach(function (x) { if (x.teams && x.teams.id === id) { if (patch.name) x.teams.name = patch.name; if (patch.division) x.teams.division = patch.division; } });
+      return r.data[0];
+    });
+  }
+  $("tvEditOpen").onclick = function () { $("tvEditBox").hidden = !$("tvEditBox").hidden; };
+  $("teSave").onclick = function () {
+    var name = $("teName").value.trim(), div = $("teDiv").value.trim().replace(/\s+/g, " ");
+    if (!name) { fsay("teMsg", "Enter the team name."); return; }
+    var btn = this; btn.disabled = true;
+    saveTeam(curTeam, { name: name, division: div || null }).then(function () {
+      fsay("teMsg", "Saved.", "ok"); drawMine(); openTeam(curTeam);
+    }, function (e) { fsay("teMsg", "That didn't save: " + e.message); }).finally(function () { btn.disabled = false; });
+  };
+  document.addEventListener("change", function (e) {
+    var sel = e.target.closest && e.target.closest("[data-setsize]"); if (!sel || !sel.value) return;
+    var base = (sel.dataset.div || "").replace(/\s*-?\s*(xxsmall|xsmall|small|medium|xlarge|large)\s*$/i, "").trim();
+    sel.disabled = true;
+    saveTeam(+sel.dataset.setsize, { division: (base + " " + sel.value).trim() }).then(function () {
+      var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = sel.value + " ✓"; sel.replaceWith(tag);
+    }, function (err) { sel.disabled = false; alert("Couldn't set the size: " + err.message); });
+  });
   function loadAccess() {
     db.rpc("access_list").then(function (r) {
       if (r.error) { $("acList").innerHTML = '<li class="empty">Run setup part 9 in Supabase to turn this on.</li>'; return; }
