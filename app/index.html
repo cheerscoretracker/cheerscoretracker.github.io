@@ -106,6 +106,9 @@ textarea { resize: vertical; }
 .comp h3 button::after { content: " ›"; color: var(--accent); }
 .cvdiv { margin-top: 16px; }
 .cvdiv h4 { font: 700 17px/1.2 var(--font-display); text-transform: uppercase; margin: 0 0 2px; }
+.cut tr.x { display: none; }
+.cut.open tr.x { display: table-row; }
+.morebtn { background: none; border: 0; padding: 6px 0 0; font: 600 14px var(--font-body); color: var(--accent); cursor: pointer; }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -586,6 +589,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("tvBody").appendChild(div);
   }
 
+  /* show the first few rows of a long list, with a button for the rest */
+  function cutTable(rowsHtml, n, headHtml) {
+    var keep = 3;
+    var rows = rowsHtml.map(function (r, i) { return i < keep ? r : r.replace(/^<tr(\s+class="([^"]*)")?/, function (m, a, c) { return '<tr class="x' + (c ? " " + c : "") + '"'; }); });
+    return '<div class="cut"><table class="field">' + (headHtml || "") + rows.join("") + "</table>" +
+      (n > keep ? '<button class="morebtn" type="button" data-more="' + n + '">Show all ' + n + " ▾</button>" : "") + "</div>";
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-more]"); if (!b) return;
+    var box = b.closest(".cut"); var open = box.classList.toggle("open");
+    b.textContent = open ? "Show top 3 ▴" : "Show all " + b.dataset.more + " ▾";
+  });
+
   /* ---------- Matchups: who else in your division is going ---------- */
   function loadMatchups(id, division, mineRes) {
     var boxes = [].slice.call($("tvBody").querySelectorAll("[data-mu]"));
@@ -599,11 +615,6 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         var t = r.teams; if (!t || t.id === id || t.division !== division) return;
         (byEv[r.event_id] = byEv[r.event_id] || []).push({ t: t, tentative: r.tentative }); tids[t.id] = 1;
       });
-      var ids = Object.keys(tids).map(Number);
-      var resReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
-        return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (r) { return { data: r }; });
-      }) : Promise.resolve([]);
-      // teams in this division that went to the same comp last season
       var names = boxes.map(function (b) { return b.dataset.name; }).filter(Boolean);
       var lastReq = names.length ? db.from("events").select("id, name").eq("season", PREV).in("name", names).then(function (er) {
         var evs = er.data || []; if (!evs.length) return [];
@@ -611,7 +622,13 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         return fetchAll(function () { return db.from("results").select("event_id, place, score, teams!inner(id, name, division, gyms(name))").in("event_id", evs.map(function (e) { return e.id; })).eq("teams.division", division).eq("status", "approved").order("id"); })
           .then(function (rows2) { return rows2.map(function (r) { r.ename = nameOf[r.event_id]; return r; }); });
       }).catch(function () { return []; }) : Promise.resolve([]);
-      return Promise.all([resReq, loadBids(), lastReq]).then(function (r2) {
+      return lastReq.then(function (lastRowsPre) {
+      lastRowsPre.forEach(function (r) { tids[r.teams.id] = 1; });
+      var ids = Object.keys(tids).map(Number);
+      var resReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
+        return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (r) { return { data: r }; });
+      }) : Promise.resolve([]);
+      return Promise.all([resReq, loadBids(), Promise.resolve(lastRowsPre)]).then(function (r2) {
         var lastRows = r2[2] || [];
         var res = r2[0], stats = {}, mineByEv = {};
         res.forEach(function (r) {
@@ -629,22 +646,23 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           list.sort(function (a, b) { return (b.avg || 0) - (a.avg || 0); });
           var going = {}; list.forEach(function (m) { going[m.x.t.id] = 1; });
           var likely = lastRows.filter(function (r) { return r.ename === box.dataset.name && r.teams.id !== id && !going[r.teams.id]; });
-          var likelyHtml = likely.length ? '<p class="small" style="margin:10px 0 4px"><b>Went last year</b> · likely back, not confirmed</p><table class="field">' + likely.sort(function (a, b) { return (a.place || 99) - (b.place || 99); }).map(function (r) {
+          var likelyHtml = likely.length ? '<p class="small" style="margin:10px 0 4px"><b>Went last year</b> · ' + likely.length + ' teams, likely back, not confirmed</p>' + cutTable(likely.sort(function (a, b) { return (a.place || 99) - (b.place || 99); }).map(function (r) {
             var st = stats[r.teams.id];
             return "<tr><td></td><td>" + esc((r.teams.gyms ? r.teams.gyms.name + " " : "") + r.teams.name) + bidPills(r.teams.id) + "<br><small>Last year here: " + (r.place ? ord(r.place) : "competed") + (r.score != null ? ", " + fmt(r.score) : "") + "</small></td><td>" + (st && st.n ? fmt(st.sum / st.n) : "—") + "</td></tr>";
-          }).join("") + "</table>" : "";
+          }), likely.length) : "";
           if (!list.length) {
             if (likelyHtml) { box.innerHTML = '<p class="small" style="margin:6px 0 0">No other ' + esc(division) + ' teams have added this comp yet.</p>' + likelyHtml; return; }
             box.innerHTML = '<p class="small" style="margin:6px 0 0">No other ' + esc(division) + ' teams have added this comp yet. This fills in as more parents add their schedules.</p>';
             return;
           }
           box.innerHTML = '<p class="small" style="margin:8px 0 4px"><b>Who you\'ll face</b> · ' + list.length + ' team' + (list.length === 1 ? "" : "s") + ' so far</p>' +
-            '<table class="field"><tr><td></td><td class="small">Team</td><td class="small">Avg (best)</td></tr>' + list.map(function (m, i) {
+            cutTable(list.map(function (m, i) {
               var t = m.x.t, h2h = (m.w || m.l) ? '<br><small>Head to head: you ' + m.w + "–" + m.l + "</small>" : "";
               return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + h2h + "</td><td>" +
                 (m.avg == null ? "—" : fmt(m.avg) + "<br><small>(" + fmt(m.best) + ")</small>") + "</td></tr>";
-            }).join("") + "</table>" + likelyHtml;
+            }), list.length, '<tr><td></td><td class="small">Team</td><td class="small">Avg (best)</td></tr>') + likelyHtml;
         });
+      });
       });
     }).catch(function () { boxes.forEach(function (b) { b.innerHTML = ""; }); });
   }
@@ -1217,7 +1235,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var dl = D.done.filter(function (x) { return match(x.teams, x.division); });
       html += '<div class="comp"><h3>Results</h3>' + (dl.length ? groups(dl, function (x) { return x.division; }).map(function (g) {
         g.rows.sort(function (a, b) { return (a.place || 99) - (b.place || 99); });
-        return '<div class="cvdiv"><h4>' + esc(g.d) + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, "", fmt(x.score)).replace("<td></td>", "<td>" + (x.place ? ord(x.place) : "") + "</td>"); }).join("") + "</table></div>";
+        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + "</h4>" + cutTable(g.rows.map(function (x) { return row(x.teams, "", fmt(x.score)).replace("<td></td>", "<td>" + (x.place ? ord(x.place) : "") + "</td>"); }), g.rows.length) + "</div>";
       }).join("") : '<p class="small">No matches.</p>') + "</div>";
     }
     var goingIds = {}; D.going.forEach(function (x) { goingIds[x.teams.id] = 1; });
@@ -1225,13 +1243,13 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (!D.done.length) html += '<div class="comp"><h3>Going (' + D.going.length + ")</h3>" + (D.going.length ? "" : '<p class="small">No teams have this comp on their schedule yet. This list fills in as parents add their schedules, and Heather adds the official team lists the week of the comp.</p>') +
       (gl.length ? groups(gl, function (x) { return x.teams.division; }).map(function (g) {
         g.rows.sort(function (a, b) { return (Number(avg(b.teams.id)) || 0) - (Number(avg(a.teams.id)) || 0); });
-        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, (x.tentative ? ' <span class="tag">tentative</span>' : "") + ((admin || mineIds[x.teams.id]) ? ' <button class="link inline del" type="button" data-ungo="' + x.teams.id + '" style="font-size:13px">remove</button>' : ""), avg(x.teams.id)); }).join("") + "</table></div>";
+        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + "</h4>" + cutTable(g.rows.map(function (x) { return row(x.teams, (x.tentative ? ' <span class="tag">tentative</span>' : "") + ((admin || mineIds[x.teams.id]) ? ' <button class="link inline del" type="button" data-ungo="' + x.teams.id + '" style="font-size:13px">remove</button>' : ""), avg(x.teams.id)); }), g.rows.length) + "</div>";
       }).join("") : (D.going.length ? '<p class="small">No matches.</p>' : "")) + "</div>";
     var ll = D.last.filter(function (x) { return !goingIds[x.teams.id] && match(x.teams); });
     if (!D.done.length && D.last.length) html += '<div class="comp"><h3>Went last year</h3><p class="when">Likely back, not confirmed · ' + ll.length + (ll.length === 1 ? " team" : " teams") + '</p>' +
       (ll.length ? groups(ll, function (x) { return x.teams.division; }).map(function (g) {
         g.rows.sort(function (a, b) { return (a.place || 99) - (b.place || 99); });
-        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, "<br><small>Last year: " + (x.place ? ord(x.place) : "competed") + (x.score != null ? ", " + fmt(x.score) : "") + "</small>", avg(x.teams.id)); }).join("") + "</table></div>";
+        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + "</h4>" + cutTable(g.rows.map(function (x) { return row(x.teams, "<br><small>Last year: " + (x.place ? ord(x.place) : "competed") + (x.score != null ? ", " + fmt(x.score) : "") + "</small>", avg(x.teams.id)); }), g.rows.length) + "</div>";
       }).join("") : '<p class="small">No matches.</p>') + "</div>";
     html += '<p class="small" style="margin-top:12px">' + (D.done.length ? "Final places and scores." : "Numbers on the right are this season\'s average.") + ' Your teams are highlighted.</p>' + (Object.keys(bidMap || {}).length ? BIDKEY : "");
     $("cvBody").innerHTML = html;
