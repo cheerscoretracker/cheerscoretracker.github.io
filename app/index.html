@@ -101,6 +101,11 @@ textarea { resize: vertical; }
 .cmp td { padding: 6px 4px; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
 .cmp td:first-child { text-align: left; color: var(--muted); }
 .cmp .win { font-weight: 700; color: var(--good); }
+.comp h3 button { all: unset; cursor: pointer; }
+.comp h3 button:hover, .comp h3 button:focus-visible { color: var(--accent); }
+.comp h3 button::after { content: " ›"; color: var(--accent); }
+.cvdiv { margin-top: 16px; }
+.cvdiv h4 { font: 700 17px/1.2 var(--font-display); text-transform: uppercase; margin: 0 0 2px; }
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -256,6 +261,15 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         <button class="go plain" type="button" id="compCancel" style="margin-top:10px">Cancel</button>
         <p class="msg" id="cfMsg" role="status" hidden></p>
       </form>
+    </section>
+
+    <section class="card" id="compView" hidden>
+      <button class="link" id="cvBack" type="button" style="padding:0 0 10px">← Back</button>
+      <h2 id="cvName"></h2>
+      <p class="hint" id="cvSub"></p>
+      <label for="cvQ">Find a team, gym or division</label>
+      <input id="cvQ" autocomplete="off" placeholder="Like Senior 5, Cheer Athletics or Phoenix">
+      <div id="cvBody"><p class="hint">Loading…</p></div>
     </section>
 
     <section class="card" id="reviewCard" hidden style="margin-top:14px">
@@ -428,7 +442,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   function fmt(x) { return x == null ? "" : Number(x).toFixed(2); }
   // a few comps (like The MAJORS) score out of more than 100; keep those out of averages and rankings
   function std(x) { return x != null && Number(x) <= 100.5; }
-  function closeTeam() { curTeam = null; closeForms(); $("teamView").hidden = true; $("mineCard").hidden = false; }
+  function closeTeam() { $("compView").hidden = true; curTeam = null; closeForms(); $("teamView").hidden = true; $("mineCard").hidden = false; }
   var curTeam = null, lastSeason = [];
   function openTeam(id) {
     curTeam = id; closeForms();
@@ -481,7 +495,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       else if (!past && !nextDone) { nextDone = true; tag = '<span class="tag">Next up</span>'; }
       if (x.tentative) tag += '<span class="tag">Tentative</span>';
       var rm = (!mr && x.onSched) ? '<button class="link inline del" type="button" data-unsched="' + ev.id + '" style="font-size:14px">Remove from schedule</button>' : '';
-      var h = '<div class="comp"><h3>' + esc(ev.name) + tag + '</h3><p class="when">' + esc([when(ev), ev.city].filter(Boolean).join(" · ")) + '</p>';
+      var h = '<div class="comp"><h3><button type="button" data-cv="' + ev.id + '">' + esc(ev.name) + '</button>' + tag + '</h3><p class="when">' + esc([when(ev), ev.city].filter(Boolean).join(" · ")) + '</p>';
       if (mr) {
         var rows = field.filter(function (f) { return f.event_id === ev.id && f.division === mr.division; });
         rows.sort(function (a, b) { return (a.place || 99) - (b.place || 99); });
@@ -1083,6 +1097,73 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     }).catch(function (err) { fsay("ffMsg", (err && err.message) || "That didn't upload. Try again."); })
       .finally(function () { btn.disabled = false; });
   });
+
+  /* ---------- Comp page: every team going, by division ---------- */
+  var cvData = null, cvFrom = null;
+  function openComp(evId) {
+    cvFrom = curTeam;
+    $("teamView").hidden = true; $("compView").hidden = false; $("cvQ").value = ""; $("cvBody").innerHTML = '<p class="hint">Loading…</p>';
+    $("cvBack").textContent = "← Back"; window.scrollTo(0, 0);
+    db.from("events").select("id, name, city, start_date, end_date, season").eq("id", evId).single().then(function (er) {
+      var ev = er.data; if (!ev) { $("cvBody").innerHTML = '<p class="msg err">Couldn\'t load this comp.</p>'; return; }
+      $("cvName").textContent = ev.name; $("cvSub").textContent = [when(ev), ev.city].filter(Boolean).join(" · ");
+      var goingReq = fetchAll(function () { return db.from("team_events").select("tentative, teams(id, name, division, gyms(name))").eq("event_id", evId).order("team_id"); });
+      var lastReq = db.from("events").select("id").eq("season", PREV).eq("name", ev.name).then(function (r) {
+        var ids = (r.data || []).map(function (x) { return x.id; }); if (!ids.length) return [];
+        return fetchAll(function () { return db.from("results").select("place, score, division, teams(id, name, division, gyms(name))").in("event_id", ids).eq("status", "approved").order("id"); });
+      });
+      var doneReq = ev.season === SEASON && (ev.end_date || ev.start_date) < today()
+        ? fetchAll(function () { return db.from("results").select("place, score, division, teams(id, name, division, gyms(name))").eq("event_id", evId).eq("status", "approved").order("id"); })
+        : Promise.resolve([]);
+      return Promise.all([goingReq, lastReq, doneReq, loadBids()]).then(function (r) {
+        var going = r[0].filter(function (x) { return x.teams; }), last = r[1].filter(function (x) { return x.teams; }), done = r[2].filter(function (x) { return x.teams; });
+        var ids = {}; going.concat(last).forEach(function (x) { ids[x.teams.id] = 1; });
+        var idList = Object.keys(ids).map(Number);
+        return (idList.length ? inChunks(idList, 100, function (part) {
+          return fetchAll(function () { return db.from("results").select("team_id, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (x) { return { data: x }; });
+        }) : Promise.resolve([])).then(function (rows) {
+          var st = {}; rows.forEach(function (x) { if (!std(x.score)) return; var s2 = st[x.team_id] || (st[x.team_id] = { n: 0, sum: 0 }); s2.n++; s2.sum += Number(x.score); });
+          cvData = { ev: ev, going: going, last: last, done: done, st: st };
+          drawComp();
+        });
+      });
+    }).catch(function () { $("cvBody").innerHTML = '<p class="msg err">Couldn\'t load this comp. Try again.</p>'; });
+  }
+  function drawComp() {
+    if (!cvData) return;
+    var q = $("cvQ").value.trim().toLowerCase(), D = cvData, mineIds = {};
+    mine.forEach(function (x) { mineIds[x.team_id] = 1; });
+    function match(t, div) { if (!q) return true; var full = (teamLabel(t) + " " + (div || t.division || "")).toLowerCase(); return q.split(/\s+/).every(function (w) { return full.indexOf(w) >= 0; }); }
+    function avg(id) { var s2 = D.st[id]; return s2 && s2.n ? fmt(s2.sum / s2.n) : "—"; }
+    function groups(list, divOf) { var g = {}; list.forEach(function (x) { var d = divOf(x) || "Division not listed"; (g[d] = g[d] || []).push(x); }); return Object.keys(g).sort().map(function (d) { return { d: d, rows: g[d] }; }); }
+    function row(t, extra, right) { return '<tr' + (mineIds[t.id] ? ' class="us"' : "") + "><td></td><td>" + esc(teamLabel(t)) + bidPills(t.id) + (extra || "") + "</td><td>" + right + "</td></tr>"; }
+    var html = "";
+    if (D.done.length) {
+      var dl = D.done.filter(function (x) { return match(x.teams, x.division); });
+      html += '<div class="comp"><h3>Results</h3>' + (dl.length ? groups(dl, function (x) { return x.division; }).map(function (g) {
+        g.rows.sort(function (a, b) { return (a.place || 99) - (b.place || 99); });
+        return '<div class="cvdiv"><h4>' + esc(g.d) + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, "", fmt(x.score)).replace("<td></td>", "<td>" + (x.place ? ord(x.place) : "") + "</td>"); }).join("") + "</table></div>";
+      }).join("") : '<p class="small">No matches.</p>') + "</div>";
+    }
+    var goingIds = {}; D.going.forEach(function (x) { goingIds[x.teams.id] = 1; });
+    var gl = D.going.filter(function (x) { return match(x.teams); });
+    if (!D.done.length) html += '<div class="comp"><h3>Going (' + D.going.length + ")</h3>" + (D.going.length ? "" : '<p class="small">No teams have this comp on their schedule yet. This list fills in as parents add their schedules, and Heather adds the official team lists the week of the comp.</p>') +
+      (gl.length ? groups(gl, function (x) { return x.teams.division; }).map(function (g) {
+        g.rows.sort(function (a, b) { return (Number(avg(b.teams.id)) || 0) - (Number(avg(a.teams.id)) || 0); });
+        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, x.tentative ? ' <span class="tag">tentative</span>' : "", avg(x.teams.id)); }).join("") + "</table></div>";
+      }).join("") : (D.going.length ? '<p class="small">No matches.</p>' : "")) + "</div>";
+    var ll = D.last.filter(function (x) { return !goingIds[x.teams.id] && match(x.teams); });
+    if (!D.done.length && D.last.length) html += '<div class="comp"><h3>Went last year</h3><p class="when">Likely back, not confirmed · ' + ll.length + (ll.length === 1 ? " team" : " teams") + '</p>' +
+      (ll.length ? groups(ll, function (x) { return x.teams.division; }).map(function (g) {
+        g.rows.sort(function (a, b) { return (a.place || 99) - (b.place || 99); });
+        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, "<br><small>Last year: " + (x.place ? ord(x.place) : "competed") + (x.score != null ? ", " + fmt(x.score) : "") + "</small>", avg(x.teams.id)); }).join("") + "</table></div>";
+      }).join("") : '<p class="small">No matches.</p>') + "</div>";
+    html += '<p class="small" style="margin-top:12px">' + (D.done.length ? "Final places and scores." : "Numbers on the right are this season\'s average.") + ' Your teams are highlighted.</p>' + (Object.keys(bidMap || {}).length ? BIDKEY : "");
+    $("cvBody").innerHTML = html;
+  }
+  $("cvQ").addEventListener("input", function () { clearTimeout(cTimer); cTimer = setTimeout(drawComp, 200); });
+  $("cvBack").onclick = function () { $("compView").hidden = true; if (cvFrom) { $("teamView").hidden = false; openTeam(cvFrom); } else closeTeam(); };
+  $("tvBody").addEventListener("click", function (e) { var b = e.target.closest("[data-cv]"); if (b) openComp(+b.dataset.cv); });
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
