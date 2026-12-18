@@ -481,11 +481,24 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("gymQ").value = ""; psay(""); searchGyms(""); $("gymQ").focus();
   }
   function searchGyms(q) {
-    var req = db.from("gyms").select("id, name, city, state").order("name").limit(25);
+    var req = db.from("gyms").select("id, name, city, state").order("name").limit(300);
     q.replace(/[^A-Za-z0-9' &.-]/g, " ").split(/\s+/).filter(Boolean).slice(0, 5).forEach(function (w) { req = req.ilike("name", "%" + w + "%"); });
     req.then(function (r) {
       if ($("gymQ").value.trim() !== q) return;
-      var rows = r.data || [];
+      var norm = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); };
+      var nq = norm(q);
+      var rank = function (n) {
+        n = norm(n);
+        if (n === nq) return 0;
+        if (n.indexOf(nq + " ") === 0) return 1;
+        if (n.indexOf(nq) === 0) return 2;
+        if ((" " + n + " ").indexOf(" " + nq + " ") >= 0) return 3;
+        if ((" " + n).indexOf(" " + nq) >= 0) return 4;
+        return 5;
+      };
+      var rows = (r.data || []).map(function (g) { return { g: g, k: rank(g.name) }; })
+        .sort(function (a, b) { return a.k - b.k || a.g.name.length - b.g.name.length || a.g.name.localeCompare(b.g.name); })
+        .slice(0, 25).map(function (x) { return x.g; });
       $("gymList").innerHTML = rows.length ? rows.map(function (g) {
         var where = [g.city, g.state].filter(Boolean).join(", ");
         return '<li><button type="button" data-gym="' + g.id + '" data-name="' + esc(g.name) + '"><b>' + esc(g.name) + '</b>' + (where ? '<small>' + esc(where) + '</small>' : '') + '</button></li>';
