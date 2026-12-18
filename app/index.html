@@ -1631,7 +1631,14 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   $("myTeams").addEventListener("click", function (e) {
     var b = e.target.closest("[data-rm]"); if (!b) return;
     b.disabled = true;
-    db.from("user_teams").delete().eq("team_id", +b.dataset.rm).eq("user_id", uid).then(function () { loadMine(); });
+    db.from("user_teams").delete().eq("team_id", +b.dataset.rm).eq("user_id", uid).select().then(function (r) {
+      if (r.error || !r.data || !r.data.length) {
+        b.disabled = false;
+        alert("Couldn't remove that team" + (r.error ? ": " + r.error.message : ". Refresh the page and try again."));
+        return;
+      }
+      loadMine();
+    }, function (err) { b.disabled = false; alert("Couldn't remove that team: " + (err && err.message || "network error")); });
   });
   $("gymNewOpen").onclick = function () { $("gymNew").hidden = false; $("gymName").value = $("gymQ").value.trim(); $("gymName").focus(); };
   $("teamNewOpen").onclick = function () { $("teamNew").hidden = false; $("teamName").focus(); };
