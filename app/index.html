@@ -197,6 +197,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         <p class="hint">Only parents following this team can see it.</p>
         <label for="ffKind">What is it?</label>
         <select id="ffKind">
+          <option value="teamlist">Team list for a comp</option>
           <option value="performance">Performance order (times for every team)</option>
           <option value="gym">Our gym's schedule (call times, warm-ups, hotel)</option>
           <option value="season">Season comp list</option>
@@ -271,12 +272,16 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <input id="cvQ" autocomplete="off" placeholder="Like Senior 5, Cheer Athletics or Phoenix">
       <div id="cvBody"><p class="hint">Loading…</p></div>
       <div id="cvAddWrap">
-        <button class="go" id="cvAddOpen" type="button" style="margin-top:16px">Add a team that's going</button>
+        <button class="go" id="cvAddOpen" type="button" style="margin-top:16px">Admin: add the team list</button>
         <form id="cvAdd" class="sub" hidden novalidate>
-          <h3>Add a team that's going</h3>
-          <p class="hint">Saw them on the performance order or know they're registered? Add them so everyone can scout.</p>
+          <h3>Add the team list</h3>
+          <p class="hint">Paste the list (one team per line, gym and team name, like "Cheer Athletics Panthers"). Copying from the PDF works. Lines that match a team in the app are added; the rest are listed so you can add them below.</p>
+          <label for="caPaste">Paste team list</label>
+          <textarea id="caPaste" rows="6" placeholder="Cheer Athletics Panthers&#10;Top Gun Lady Jags&#10;Star Athletics Phoenix"></textarea>
+          <button class="go" type="button" id="caPasteGo">Add these teams</button>
+          <label for="caQ" style="margin-top:18px">Or add one team</label>
           <label for="caQ">Team or gym name</label>
-          <input id="caQ" autocomplete="off" placeholder="Like Cheer Athletics Panthers">
+          <input id="caQ" autocomplete="off" placeholder="Search a team or gym">
           <ul class="list pick" id="caList"></ul>
           <button class="link" id="caNewOpen" type="button">The team isn't listed</button>
           <div id="caNew" hidden>
@@ -1053,7 +1058,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
 
   /* ---------- Team files: performance orders, gym schedules, season comp lists ---------- */
-  var KIND = { performance: "Performance order", gym: "Gym schedule", season: "Season comp list" };
+  var KIND = { teamlist: "Team list", performance: "Performance order", gym: "Gym schedule", season: "Season comp list" };
   function loadFiles(id) {
     var box = $("tvFiles");
     db.from("team_files").select("id, kind, title, path, file_name, uploaded_by, created_at, events(name, start_date, end_date)").eq("team_id", id).order("created_at", { ascending: false }).then(function (r) {
@@ -1089,7 +1094,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   });
   $("fileOpen").onclick = function () {
     closeForms(); $("tvActions").hidden = true; $("fileForm").hidden = false;
-    $("ffTitle").value = ""; $("ffFile").value = ""; $("ffKind").value = "performance"; fsay("ffMsg", "");
+    $("ffTitle").value = ""; $("ffFile").value = ""; $("ffKind").value = "teamlist"; fsay("ffMsg", "");
     $("ffEvent").innerHTML = "<option>Loading…</option>";
     loadEvents().then(function (rows) {
       var now = today();
@@ -1127,7 +1132,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     db.from("events").select("id, name, city, start_date, end_date, season").eq("id", evId).single().then(function (er) {
       var ev = er.data; if (!ev) { $("cvBody").innerHTML = '<p class="msg err">Couldn\'t load this comp.</p>'; return; }
       $("cvName").textContent = ev.name; $("cvSub").textContent = [when(ev), ev.city].filter(Boolean).join(" · ");
-      $("cvAddWrap").hidden = (ev.end_date || ev.start_date || "9999") < today();
+      $("cvAddWrap").hidden = !admin || (ev.end_date || ev.start_date || "9999") < today();
       var goingReq = fetchAll(function () { return db.from("team_events").select("tentative, added_by, teams(id, name, division, gyms(name))").eq("event_id", evId).order("team_id"); });
       var lastReq = db.from("events").select("id").eq("season", PREV).eq("name", ev.name).then(function (r) {
         var ids = (r.data || []).map(function (x) { return x.id; }); if (!ids.length) return [];
@@ -1171,7 +1176,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (!D.done.length) html += '<div class="comp"><h3>Going (' + D.going.length + ")</h3>" + (D.going.length ? "" : '<p class="small">No teams have this comp on their schedule yet. This list fills in as parents add their schedules, and Heather adds the official team lists the week of the comp.</p>') +
       (gl.length ? groups(gl, function (x) { return x.teams.division; }).map(function (g) {
         g.rows.sort(function (a, b) { return (Number(avg(b.teams.id)) || 0) - (Number(avg(a.teams.id)) || 0); });
-        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, (x.tentative ? ' <span class="tag">tentative</span>' : "") + ((x.added_by === uid || admin) ? ' <button class="link inline del" type="button" data-ungo="' + x.teams.id + '" style="font-size:13px">remove</button>' : ""), avg(x.teams.id)); }).join("") + "</table></div>";
+        return '<div class="cvdiv"><h4>' + esc(g.d) + " · " + g.rows.length + '</h4><table class="field">' + g.rows.map(function (x) { return row(x.teams, (x.tentative ? ' <span class="tag">tentative</span>' : "") + ((admin || mineIds[x.teams.id]) ? ' <button class="link inline del" type="button" data-ungo="' + x.teams.id + '" style="font-size:13px">remove</button>' : ""), avg(x.teams.id)); }).join("") + "</table></div>";
       }).join("") : (D.going.length ? '<p class="small">No matches.</p>' : "")) + "</div>";
     var ll = D.last.filter(function (x) { return !goingIds[x.teams.id] && match(x.teams); });
     if (!D.done.length && D.last.length) html += '<div class="comp"><h3>Went last year</h3><p class="when">Likely back, not confirmed · ' + ll.length + (ll.length === 1 ? " team" : " teams") + '</p>' +
@@ -1227,7 +1232,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (!cvData) return;
     casay("Adding…", "ok");
     return db.from("team_events").upsert({ team_id: teamId, event_id: cvData.ev.id, tentative: $("caTent").checked }, { onConflict: "team_id,event_id", ignoreDuplicates: true }).then(function (r) {
-      if (r.error) { casay(r.error.code === "42501" ? "The database isn't set up for this yet. Ask Heather to run setup part 6." : "That didn't save. Try again."); return; }
+      if (r.error) { casay("That didn't save. Try again."); return; }
       casay("Added " + label + ". Add another or tap Done.", "ok");
       $("caQ").value = ""; $("caList").innerHTML = "";
       openComp(cvData.ev.id, true);
@@ -1251,6 +1256,26 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       return addGoing(teamId, gname + " " + tname);
     }).catch(function () { casay("That didn't save. Try again."); });
   });
+
+  // Admin: paste a whole team list
+  $("caPasteGo").onclick = function () {
+    if (!cvData) return;
+    var lines = $("caPaste").value.split(/\n+/).map(function (l) { return l.replace(/^\s*\d+[.)]?\s*/, "").replace(/\s+/g, " ").trim(); }).filter(function (l) { return l.length > 2; });
+    if (!lines.length) { casay("Paste at least one team."); return; }
+    var norm = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+    var btn = this; btn.disabled = true; casay("Matching " + lines.length + " teams…", "ok");
+    fetchAll(function () { return db.from("teams").select("id, name, gyms(name)").eq("season", SEASON).order("id"); }).then(function (all) {
+      var byFull = {}; all.forEach(function (t) { byFull[norm(teamLabel(t))] = t.id; });
+      var found = [], missing = [];
+      lines.forEach(function (l) { var id = byFull[norm(l)]; if (id) found.push(id); else missing.push(l); });
+      var rows = found.filter(function (v, i, a) { return a.indexOf(v) === i; }).map(function (id) { return { team_id: id, event_id: cvData.ev.id, tentative: false }; });
+      return inChunks(rows, 200, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id", ignoreDuplicates: true }); }).then(function () {
+        casay("Added " + rows.length + " team" + (rows.length === 1 ? "" : "s") + "." + (missing.length ? " Not found (" + missing.length + "): " + missing.join("; ") + ". Add those with the search below." : ""), missing.length ? "err" : "ok");
+        $("caPaste").value = missing.join("\n");
+        openComp(cvData.ev.id, true);
+      });
+    }).catch(function () { casay("That didn't save. Try again."); }).finally(function () { btn.disabled = false; });
+  };
 
   $("addOpen").onclick = openPicker;
   $("addClose").onclick = closePicker;
