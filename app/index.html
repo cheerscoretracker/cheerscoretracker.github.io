@@ -343,6 +343,12 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         <option value="season">This season only (through June 30, 2027)</option>
         <option value="remove">Remove free access</option>
       </select>
+      <label for="acMax">Teams they can follow</label>
+      <select id="acMax">
+        <option value="3">3 (normal)</option>
+        <option value="5">5</option>
+        <option value="10">10</option>
+      </select>
       <label for="acNote">Note (optional)</label>
       <input id="acNote" maxlength="80" placeholder="Like Phoenix mom, tester, friend">
       <button class="go" id="acGo" type="button">Save</button>
@@ -430,12 +436,12 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
   var PORTAL = "https://billing.stripe.com/p/login/cNiaEX2KK6mVaVs3okbMQ00";
   var member = false, SEASON_END = "2027-06-30", FOREVER = "2099-12-31";
-  var PREV = "2025-26", SEASON = "2026-27", mine = [], gym = null, uid = null, admin = false, qTimer = null;
+  var PREV = "2025-26", SEASON = "2026-27", mine = [], maxTeams = 3, gym = null, uid = null, admin = false, qTimer = null;
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function psay(text, kind) { var m = $("pmsg"); m.textContent = text; m.className = "msg " + (kind || "err"); m.hidden = !text; }
   function dbErr(e) {
     var t = (e && e.message) || "";
-    if (/up to 3 teams/i.test(t)) return "You can follow up to 3 teams. Remove one first.";
+    var lim = t.match(/up to (\d+) teams/i); if (lim) return "You can follow up to " + lim[1] + " teams. Remove one first.";
     if (e && e.code === "23505") return "That one is already on the list. Search for it instead.";
     if (/fetch|network/i.test(t)) return "Can't connect right now. Check your signal and try again.";
     return "That didn't save. Try again.";
@@ -451,6 +457,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       admin = !!pr.is_admin; member = admin || (!!pr.access_until && pr.access_until >= today());
       $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; $("mergeCard").hidden = !admin; $("reviewCard").hidden = !admin; $("accessCard").hidden = !admin; $("usageCard").hidden = !admin; if (admin) { loadAccess(); loadUsage(); }
       $("memberTag").textContent = admin ? "" : member ? " · member" : " · free";
+      maxTeams = (pr && pr.max_teams) || 3;
       $("manageWrap").hidden = !(PORTAL && pr.stripe_subscription_id);
       if (PORTAL) $("manageLink").href = PORTAL + "?prefilled_email=" + encodeURIComponent(session.user.email || "");
       drawMine(); if (curTeam) openTeam(curTeam);
@@ -465,14 +472,14 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     });
   }
   function drawMine() {
-    var full = mine.length >= 3 && !admin;
+    var full = mine.length >= maxTeams && !admin;
     $("myTeams").innerHTML = mine.length ? mine.map(function (x) {
       var t = x.teams;
       return '<li><button class="open" type="button" data-open="' + t.id + '"><b>' + esc(t.name) + '</b><small>' + esc(t.gyms ? t.gyms.name : "") + (t.division ? " · " + esc(t.division) : "") + '</small></button>' +
         '<button class="rm" type="button" data-rm="' + t.id + '" aria-label="Remove ' + esc(t.name) + '">Remove</button></li>';
     }).join("") : '<li class="empty">No teams yet.</li>';
     $("addOpen").hidden = full || !$("picker").hidden;
-    $("teamsHint").textContent = full ? "You're following 3 teams. Remove one to add another." : "Pick the teams you want to follow. You can have up to 3.";
+    $("teamsHint").textContent = admin ? "Pick the teams you want to follow." : full ? "You're following " + maxTeams + " teams. Remove one to add another." : "Pick the teams you want to follow. You can have up to " + maxTeams + ".";
   }
   function closePicker() { $("picker").hidden = true; psay(""); drawMine(); }
   function openPicker() {
@@ -1670,7 +1677,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var rows = r.data || [], now = today();
       $("acList").innerHTML = rows.length ? rows.map(function (x) {
         var when2 = x.access_until >= FOREVER ? "Every season" : x.access_until < now ? "Ended " + x.access_until : "Through " + x.access_until;
-        return '<li><span><b>' + esc(x.display_name || x.email) + '</b><small>' + esc(x.email) + " · " + when2 + (x.access_note ? " · " + esc(x.access_note) : "") + '</small></span><button class="rm" type="button" data-acrm="' + esc(x.email) + '">Remove</button></li>';
+        return '<li><span><b>' + esc(x.display_name || x.email) + '</b><small>' + esc(x.email) + " · " + when2 + (x.max_teams ? " · " + x.max_teams + " teams" : "") + (x.access_note ? " · " + esc(x.access_note) : "") + '</small></span><button class="rm" type="button" data-acrm="' + esc(x.email) + '">Remove</button></li>';
       }).join("") : '<li class="empty">No one has free access yet.</li>';
     });
   }
@@ -1681,14 +1688,20 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     db.rpc("grant_access", { target_email: email, until: until, note: $("acNote").value.trim() || null }).then(function (r) {
       if (r.error) { fsay("acMsg", "That didn't save: " + r.error.message); return; }
       if (r.data === "not found") { fsay("acMsg", "No account with that email yet. Ask them to sign up first, then add them here."); return; }
-      fsay("acMsg", until ? "Done. " + email + " has full access." : "Removed free access for " + email + ".", "ok");
-      $("acEmail").value = ""; $("acNote").value = ""; loadAccess();
+      var max = until ? +$("acMax").value : 3;
+      return db.rpc("set_team_limit", { target_email: email, max_teams: max }).then(function (r2) {
+        var extra = r2.error ? " (Run setup part 12 in Supabase to change team limits.)" : max > 3 ? " They can follow " + max + " teams." : "";
+        fsay("acMsg", (until ? "Done. " + email + " has full access." : "Removed free access for " + email + ".") + extra, "ok");
+        $("acEmail").value = ""; $("acNote").value = ""; $("acMax").value = "3"; loadAccess();
+      });
     }).finally(function () { btn.disabled = false; });
   };
   $("acList").addEventListener("click", function (e) {
     var b = e.target.closest("[data-acrm]"); if (!b) return;
     if (!confirm("Remove free access for " + b.dataset.acrm + "?")) return;
-    db.rpc("grant_access", { target_email: b.dataset.acrm, until: null, note: null }).then(loadAccess);
+    db.rpc("grant_access", { target_email: b.dataset.acrm, until: null, note: null }).then(function () {
+      return db.rpc("set_team_limit", { target_email: b.dataset.acrm, max_teams: 3 });
+    }).then(loadAccess, loadAccess);
   });
 
   $("addOpen").onclick = openPicker;
