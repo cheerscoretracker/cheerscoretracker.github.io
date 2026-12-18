@@ -125,6 +125,18 @@ textarea { resize: vertical; }
 .uscount small { display: block; font-weight: 400; color: var(--muted); }
 .ush { font: 700 18px/1.1 var(--font-display); text-transform: uppercase; margin: 0 0 4px; }
 .usstats span { font-size: 14px; color: var(--muted); }
+.inst { display: flex; gap: 10px; align-items: center; justify-content: space-between; background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 15px; }
+.instBtns { display: flex; gap: 6px; flex: none; }
+.instGo { border: 0; background: var(--accent); color: #fff; font: 700 15px var(--font-body); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.instX { border: 0; background: none; font-size: 16px; color: var(--muted); cursor: pointer; padding: 6px; }
+#instDlg { border: 0; border-radius: 16px; padding: 22px; max-width: 380px; width: calc(100% - 40px); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+#instDlg::backdrop { background: rgba(0,0,0,.45); }
+#instDlg h2 { margin: 0 0 8px; font-size: 22px; }
+.instTabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.instTabs button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: 600 14px var(--font-body); cursor: pointer; }
+.instTabs button[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.instSteps { padding-left: 20px; margin: 8px 0; }
+.instSteps li { margin: 0 0 8px; }
 #payDlg::backdrop { background: rgba(0,0,0,.45); }
 #payDlg h2 { margin: 0 0 6px; font-size: 20px; }
 #payDlg .go { margin-top: 12px; }
@@ -143,6 +155,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
 </div></header>
 
 <main>
+  <div class="inst" id="instBar" hidden>
+    <span>📲 <b>Add Cheer Score Tracker to your home screen</b> so it opens like an app.</span>
+    <span class="instBtns"><button type="button" class="instGo" id="instGo">How?</button><button type="button" class="instX" id="instX" aria-label="Close">✕</button></span>
+  </div>
   <section class="card" id="loading"><p class="hint" style="margin:0">Loading…</p></section>
 
   <section class="card" id="auth" hidden>
@@ -395,9 +411,37 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span><span id="memberTag"></span><span id="manageWrap" hidden> · <a class="link inline" id="manageLink" href="#" target="_blank" rel="noopener">Manage membership</a></span> · <button class="link inline" id="out" type="button">Log out</button></p>
   </div>
 
-  <footer>© 2026 Heather Natoli · Cheer Score Tracker<br><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></footer>
+  <footer>© 2026 Heather Natoli · Cheer Score Tracker<br><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a> · <a href="#" id="instLink">How to install</a></footer>
 </main>
 
+<dialog id="instDlg">
+  <h2>Add to your home screen</h2>
+  <p class="hint" id="instInApp" hidden><b>First:</b> you're inside another app's browser (like Facebook or Instagram). Tap the <b>⋯</b> menu and choose <b>Open in Safari</b> or <b>Open in Chrome</b>, then follow the steps below.</p>
+  <div class="instTabs" role="tablist">
+    <button type="button" role="tab" data-it="ios-safari">iPhone Safari</button>
+    <button type="button" role="tab" data-it="ios-chrome">iPhone Chrome</button>
+    <button type="button" role="tab" data-it="android">Android</button>
+  </div>
+  <ol class="instSteps" data-is="ios-safari">
+    <li>Tap the <b>Share</b> button (square with an arrow ⬆). It's at the bottom of the screen. On newer iPhones, tap <b>⋯</b> first, then <b>Share</b>.</li>
+    <li>Scroll down and tap <b>Add to Home Screen</b>. Don't see it? Tap <b>View More</b>, or <b>Edit Actions…</b> at the bottom and tap the green <b>+</b>.</li>
+    <li>Tap <b>Add</b>.</li>
+    <li>Open it from the pink star icon on your home screen.</li>
+  </ol>
+  <ol class="instSteps" data-is="ios-chrome" hidden>
+    <li>Tap the <b>Share</b> button (square with an arrow ⬆) at the right of the address bar.</li>
+    <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+    <li>Tap <b>Add</b>.</li>
+    <li>Not there? Update Chrome in the App Store, or use Safari.</li>
+  </ol>
+  <ol class="instSteps" data-is="android" hidden>
+    <li>Tap the <b>three dots ⋮</b> in the top right of Chrome.</li>
+    <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+    <li>Tap <b>Install</b>. The icon shows on your home screen or in your app list.</li>
+  </ol>
+  <button class="go" type="button" id="instNative" hidden>Install now</button>
+  <button class="link" type="button" id="instClose">Close</button>
+</dialog>
 <dialog id="payDlg">
   <h2>Become a member</h2>
   <p>See every team in your division, who you'll face at each comp, full results, bids, Compare and last season.</p>
@@ -1782,5 +1826,37 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
 </script>
 <script data-goatcounter="https://heathernatoli.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ua = navigator.userAgent || "";
+  var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var android = /Android/.test(ua), mobile = ios || android;
+  var inApp = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|Snapchat|TikTok/i.test(ua);
+  var guess = android ? "android" : ios && /CriOS/.test(ua) ? "ios-chrome" : "ios-safari";
+  var deferred = null;
+  function pick(k) {
+    [].forEach.call(document.querySelectorAll("[data-it]"), function (b) { b.setAttribute("aria-selected", b.dataset.it === k); });
+    [].forEach.call(document.querySelectorAll("[data-is]"), function (o) { o.hidden = o.dataset.is !== k; });
+  }
+  function open() {
+    pick(guess); $("instInApp").hidden = !inApp; $("instNative").hidden = !deferred;
+    var d = $("instDlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  }
+  function hideBar() { $("instBar").hidden = true; try { localStorage.setItem("cst-inst", "no"); } catch (e) {} }
+  document.addEventListener("click", function (e) { var b = e.target.closest("[data-it]"); if (b) pick(b.dataset.it); });
+  $("instGo").onclick = open;
+  $("instX").onclick = hideBar;
+  $("instLink").onclick = function (e) { e.preventDefault(); open(); };
+  $("instClose").onclick = function () { $("instDlg").close(); };
+  $("instNative").onclick = function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; $("instDlg").close(); hideBar(); }); };
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; $("instNative").hidden = false; if (!standalone) $("instGo").textContent = "Install"; });
+  window.addEventListener("appinstalled", hideBar);
+  var seen = false; try { seen = localStorage.getItem("cst-inst") === "no"; } catch (e) {}
+  if (mobile && !standalone && !seen) $("instBar").hidden = false;
+  if (standalone) $("instLink").parentNode && ($("instLink").hidden = true);
+})();
+</script>
 </body>
 </html>
