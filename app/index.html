@@ -113,6 +113,14 @@ textarea { resize: vertical; }
 .lock b { display: block; font: 700 18px/1.2 var(--font-display); text-transform: uppercase; }
 .lock p { margin: 6px 0 10px; font-size: 15px; }
 .lock .go { margin-top: 0; }
+#payDlg { border: 0; border-radius: 16px; padding: 22px; max-width: 360px; width: calc(100% - 40px); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+#payDlg::backdrop { background: rgba(0,0,0,.45); }
+#payDlg h2 { margin: 0 0 6px; font-size: 20px; }
+#payDlg .go { margin-top: 12px; }
+#payDlg .go.alt { background: #fff; color: var(--accent); border: 2px solid var(--accent); }
+#payDlg .small { margin: 10px 0 0; }
+.paidBar { background: #e7f7ec; color: #14532d; border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-weight: 600; }
+
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
 </style>
@@ -364,6 +372,14 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   <footer>© 2026 Heather Natoli · Cheer Score Tracker</footer>
 </main>
 
+<dialog id="payDlg">
+  <h2>Become a member</h2>
+  <p>See every team in your division, who you'll face at each comp, full results, bids, Compare and last season.</p>
+  <button class="go" type="button" data-plan="season">$19.99 for the season (best deal)</button>
+  <button class="go alt" type="button" data-plan="month">$3.99 a month</button>
+  <p class="small">Secure checkout by Stripe. Cancel anytime. The season plan renews once a year.</p>
+  <button class="link" type="button" id="payClose">Not now</button>
+</dialog>
 <script src="supabase.js"></script>
 <script>
 (function () {
@@ -605,8 +621,36 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   }
   document.addEventListener("click", function (e) {
     if (!e.target.closest("[data-upgrade]")) return;
-    alert("Memberships open soon. Until then, ask Heather about early access.");
+    openPay();
   });
+  var PAY = { month: "https://buy.stripe.com/test_cNi4gz2Lg0RX9V48Gk28800", season: "https://buy.stripe.com/test_4gMcN52Lg449c3c7Cg28801" };
+  function openPay() { var d = $("payDlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+  $("payClose").addEventListener("click", function () { $("payDlg").close(); });
+  $("payDlg").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-plan]"); if (!b || !uid) return;
+    var url = PAY[b.getAttribute("data-plan")] + "?client_reference_id=" + encodeURIComponent(uid) + "&prefilled_email=" + encodeURIComponent($("who").textContent || "");
+    location.href = url;
+  });
+  function checkPaid() {
+    if (!/[?&]paid=1/.test(location.search)) return;
+    history.replaceState(null, "", location.pathname + location.hash);
+    var bar = document.createElement("div"); bar.className = "paidBar"; bar.textContent = "Thanks for joining! Turning on your membership…";
+    var home = $("home"); home.insertBefore(bar, home.firstChild);
+    var tries = 0;
+    (function poll() {
+      if (!uid) { if (tries++ < 40) setTimeout(poll, 1500); return; }
+      db.from("profiles").select("access_until").eq("id", uid).maybeSingle().then(function (r) {
+        var au = r.data && r.data.access_until;
+        if (au && au >= today()) {
+          member = true; $("memberTag").textContent = admin ? "" : " · member";
+          bar.textContent = "You're a member! Everything is unlocked."; drawMine(); if (curTeam) openTeam(curTeam);
+          setTimeout(function () { bar.remove(); }, 6000);
+        } else if (++tries < 40) setTimeout(poll, 3000);
+        else bar.textContent = "Payment received. Your membership can take a few minutes to turn on. Refresh the page in a bit.";
+      });
+    })();
+  }
+  checkPaid();
   function drawLast() {
     var old = $("tvLast"); if (old) old.remove();
     if (!lastSeason.length) return;
@@ -1040,7 +1084,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   var cTimer = null;
   function teamLabel(t) { return (t.gyms ? t.gyms.name + " " : "") + t.name; }
   $("cmpOpen").onclick = function () {
-    if (!member) { alert("Compare is for members. Memberships open soon."); return; }
+    if (!member) { openPay(); return; }
     closeForms(); $("tvActions").hidden = true; $("cmpBox").hidden = false;
     $("cmpQ").value = ""; $("cmpList").innerHTML = ""; $("cmpOut").innerHTML = ""; $("cmpQ").focus();
   };
@@ -1234,7 +1278,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   /* ---------- Comp page: every team going, by division ---------- */
   var cvData = null, cvFrom = null;
   function openComp(evId, keep) {
-    if (!member) { alert("Comp pages with every team going are for members. Memberships open soon."); return; }
+    if (!member) { openPay(); return; }
     if (!keep) { cvFrom = curTeam; $("cvQ").value = ""; $("cvFiles").hidden = true; $("cvAdd").hidden = true; $("cvAddOpen").hidden = false; $("cvBody").innerHTML = '<p class="hint">Loading…</p>'; }
     $("teamView").hidden = true; $("compView").hidden = false;
     $("cvBack").textContent = "← Back"; if (!keep) window.scrollTo(0, 0);
