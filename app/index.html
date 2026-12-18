@@ -443,7 +443,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     loadMine();
   }
   function loadMine() {
-    return db.from("user_teams").select("team_id, teams(id, name, division, gyms(name))").order("created_at").then(function (r) {
+    return db.from("user_teams").select("team_id, teams(id, name, division, gyms(name))").eq("user_id", uid).order("created_at").then(function (r) {
       if (r.error) { $("myTeams").innerHTML = '<li class="empty">Couldn\'t load your teams. Pull down to refresh.</li>'; return; }
       mine = (r.data || []).filter(function (x) { return x.teams; });
       drawMine();
