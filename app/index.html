@@ -75,6 +75,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .pt tr.cmp td { color: var(--accent); font-weight: 700; }
 .ptNote { font-size: 12px; color: #8a879b; margin: 2px 0 0; }
 .ptTitle { font-weight: 700; margin: 12px 0 2px; }
+.ptTeam + .ptTeam { margin-top: 18px; padding-top: 6px; border-top: 1px solid var(--line); }
+.ptTitle .link.inline { font: 700 18px var(--font-body); color: var(--ink); }
 .acct { text-align: center; color: var(--muted); font-size: 14px; margin: 18px 0 0; }
 .open { flex: 1; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
 .open b::after { content: " ›"; color: var(--accent); }
@@ -162,6 +164,29 @@ textarea { resize: vertical; }
 
 [hidden] { display: none !important; }
 footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 22px; }
+body.tabbed main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+body.tabbed #foot { display: none; }
+.pane > .card + .card { margin-top: 14px; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; background: #fff; border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 18px rgba(27,26,51,.06); }
+.tabs button { flex: 1; max-width: 110px; background: none; border: 0; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 600 12px var(--font-body); color: var(--muted); cursor: pointer; }
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tabs button[data-tab="teams"] svg { fill: none; }
+.tabs button[aria-current="page"] { color: var(--accent); }
+.tabs button[aria-current="page"] svg { stroke-width: 2.4; }
+.acctLinks { list-style: none; padding: 0; margin: 16px 0 0; border-top: 1px solid var(--line); }
+.acctLinks li { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.acctLinks a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.sc { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+.sc h3 { margin: 0; font: 700 20px var(--font-display); text-transform: uppercase; }
+.sc h3 button { all: unset; cursor: pointer; }
+.sc .scSub { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.sc .scStats { display: flex; gap: 18px; margin: 4px 0 8px; }
+.sc .scStats small { display: block; font-size: 12px; color: var(--muted); }
+.sc .scStats b { font-size: 20px; }
+.sc table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sc td { padding: 6px 0; border-top: 1px solid #f0eef5; vertical-align: top; }
+.sc td:last-child { text-align: right; font-weight: 700; white-space: nowrap; }
+.sc .scOpen { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -214,17 +239,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   </section>
 
   <div id="home" hidden>
+  <div class="pane" data-pane="teams">
+    <section class="card" id="pkCard" hidden style="margin-bottom:14px">
+      <h2>Sign in faster</h2>
+      <p class="hint">Use Face ID or your fingerprint next time instead of typing your password.</p>
+      <button class="go" type="button" id="pkOn">Turn on Face ID sign-in</button>
+      <button class="link" type="button" id="pkNo">Not now</button>
+      <p class="msg" id="pkMsg" role="status" hidden></p>
+    </section>
     <section class="card" id="mineCard">
       <h2>My teams</h2>
       <p class="hint" id="teamsHint">Pick the teams you want to follow. You can have up to 3.</p>
       <ul class="list" id="myTeams"></ul>
       <button class="go" id="addOpen" type="button">Add a team</button>
-    </section>
-
-    <section class="card" id="timesCard" hidden style="margin-top:14px">
-      <h2>Comp times</h2>
-      <p class="hint">Your teams' next performance times. Tap one for the full warm-up timeline.</p>
-      <div id="timesList"></div>
     </section>
 
     <section class="card" id="picker" hidden style="margin-top:14px">
@@ -256,6 +283,9 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="msg" id="pmsg" role="status" hidden></p>
       <button class="go plain" id="addClose" type="button">Cancel</button>
     </section>
+
+
+
 
     <section class="card" id="teamView" hidden>
       <button class="link" id="tvBack" type="button" style="padding:0 0 10px">← My teams</button>
@@ -394,7 +424,42 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         </form>
       </div>
     </section>
-
+  </div>
+  <div class="pane" data-pane="times" hidden>
+    <section class="card" id="timesCard">
+      <h2>Comp times</h2>
+      <p class="hint">Performance times for your teams' upcoming comps. Tap a day for the full warm-up timeline.</p>
+      <div id="timesList"></div>
+    </section>
+  </div>
+  <div class="pane" data-pane="scores" hidden>
+    <section class="card" id="scoresCard">
+      <h2>Scores</h2>
+      <p class="hint">This season's scores for the teams you follow. Tap a team for its division and who you'll face.</p>
+      <div id="scoresList"><p class="hint">Loading…</p></div>
+    </section>
+  </div>
+  <div class="pane" data-pane="account" hidden>
+    <section class="card" id="acctCard">
+      <h2>Account</h2>
+      <p style="margin:0 0 4px">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span></p>
+      <p class="hint" style="margin:0 0 12px">Membership: <b id="memberTag"></b></p>
+      <button class="go" type="button" id="acUpgrade" data-upgrade hidden>Become a member</button>
+      <p id="manageWrap" hidden style="margin:0 0 6px"><a class="go plain" id="manageLink" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Manage membership</a></p>
+      <div id="acPkWrap" hidden style="margin-top:14px">
+        <p class="small" style="margin:0 0 6px"><b>Face ID sign-in</b> · <span id="acPkState"></span></p>
+        <button class="go plain" type="button" id="acPk">Turn on Face ID sign-in</button>
+        <p class="msg" id="acPkMsg" role="status" hidden></p>
+      </div>
+      <ul class="acctLinks">
+        <li><a href="#" id="instLink">How to add the app to your home screen</a></li>
+        <li><a href="mailto:heather@cheerscoretracker.com">Questions or found a bug? Email Heather</a></li>
+        <li><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></li>
+      </ul>
+      <button class="go plain" type="button" id="out" style="margin-top:8px">Log out</button>
+    </section>
+  </div>
+  <div class="pane" data-pane="admin" hidden>
     <section class="card" id="accessCard" hidden style="margin-top:14px">
       <h2>Admin: free access</h2>
       <p class="hint">For your daughters' teams, friends and testers. They need to create an account first.</p>
@@ -454,19 +519,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="small" id="mergeHelp" hidden>Tap <b>Keep</b> on the right one, then <b>Merge in</b> on each extra.</p>
       <p class="msg ok" id="mergeMsg" role="status" hidden></p>
     </section>
-
-    <section class="card" id="pkCard" hidden>
-      <h2>Sign in faster</h2>
-      <p class="hint">Use Face ID or your fingerprint next time instead of typing your password.</p>
-      <button class="go" type="button" id="pkOn">Turn on Face ID sign-in</button>
-      <button class="link" type="button" id="pkNo">Not now</button>
-      <p class="msg" id="pkMsg" role="status" hidden></p>
-    </section>
-    <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span><span id="memberTag"></span><span id="manageWrap" hidden> · <a class="link inline" id="manageLink" href="#" target="_blank" rel="noopener">Manage membership</a></span> · <button class="link inline" id="out" type="button">Log out</button></p>
   </div>
+</div>
 
-  <footer>© 2026 Heather Natoli · Cheer Score Tracker<br><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a> · <a href="#" id="instLink">How to install</a></footer>
+<footer id="foot">© 2026 Heather Natoli · Cheer Score Tracker<br><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a> · <a href="#" id="instLink2">How to install</a></footer>
 </main>
+
+<nav class="tabs" id="tabs" hidden aria-label="Sections">
+  <button type="button" data-tab="teams" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .6-4.5 4.1 1.3 6L12 16.3 6.6 19.3l1.3-6L3.4 9.2l6-.6z"/></svg><span>My Teams</span></button>
+  <button type="button" data-tab="times"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Times</span></button>
+  <button type="button" data-tab="scores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-7"/></svg><span>Scores</span></button>
+  <button type="button" data-tab="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Account</span></button>
+  <button type="button" data-tab="admin" id="tabAdmin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span>Admin</span></button>
+</nav>
 
 <dialog id="instDlg">
   <h2>Add to your home screen</h2>
@@ -512,7 +577,30 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   var $ = function (id) { return document.getElementById(id); };
   var mode = "in", db = null;
 
-  function show(id) { ["loading", "auth", "home"].forEach(function (k) { $(k).hidden = k !== id; }); }
+  function show(id) {
+    ["loading", "auth", "home"].forEach(function (k) { $(k).hidden = k !== id; });
+    var on = id === "home"; $("tabs").hidden = !on; document.body.classList.toggle("tabbed", on);
+  }
+  /* ---------- bottom tabs ---------- */
+  var curTab = "teams";
+  function setTab(name, quiet) {
+    if (name === "admin" && !admin) name = "teams";
+    curTab = name;
+    [].forEach.call(document.querySelectorAll("[data-pane]"), function (p) { p.hidden = p.dataset.pane !== name; });
+    [].forEach.call(document.querySelectorAll("#tabs [data-tab]"), function (b) { if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    try { localStorage.setItem("cst-tab", name); } catch (e) {}
+    if (!quiet) window.scrollTo(0, 0);
+    if (!uid) return;
+    if (name === "times") loadTimesHome();
+    if (name === "scores") loadScores();
+    if (name === "account") drawAccount();
+  }
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-tab]"); if (!b) return;
+    if (b.dataset.tab === "teams" && curTab === "teams") { closeTeam(); closePicker(); window.scrollTo(0, 0); return; }
+    setTab(b.dataset.tab);
+  });
+  function savedTab() { try { return localStorage.getItem("cst-tab") || "teams"; } catch (e) { return "teams"; } }
   function say(text, kind) { var m = $("msg"); m.textContent = text; m.className = "msg " + (kind || "err"); m.hidden = !text; }
   function setMode(m) {
     mode = m;
@@ -551,12 +639,15 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     uid = session.user.id;
     $("who").textContent = session.user.email;
     if (typeof pkShow === "function") pkShow();
-    show("home"); closeTeam(); closePicker();
+    show("home"); closeTeam(); closePicker(); setTab(savedTab() === "admin" ? "teams" : savedTab(), true);
     db.from("profiles").select("*").eq("id", uid).maybeSingle().then(function (r) {
       var pr = r.data || {};
       admin = !!pr.is_admin; member = admin || (!!pr.access_until && pr.access_until >= today());
       $("adminTag").hidden = !admin; $("adminCard").hidden = !admin; $("mergeCard").hidden = !admin; $("reviewCard").hidden = !admin; $("accessCard").hidden = !admin; $("usageCard").hidden = !admin; if (admin) { loadAccess(); loadUsage(); }
-      $("memberTag").textContent = admin ? "" : member ? " · member" : " · free";
+      $("memberTag").textContent = admin ? "Admin (everything unlocked)" : member ? "Member" + (pr.access_until && pr.access_until < "2099" ? " through " + pr.access_until : "") : "Free";
+      $("acUpgrade").hidden = admin || member; $("tabAdmin").hidden = !admin;
+      if (admin && savedTab() === "admin") setTab("admin", true); else if (curTab === "account") drawAccount();
+      if (curTab === "scores") loadScores();
       maxTeams = (pr && pr.max_teams) || 3;
       $("manageWrap").hidden = !(PORTAL && pr.stripe_subscription_id);
       if (PORTAL) $("manageLink").href = PORTAL + "?prefilled_email=" + encodeURIComponent(session.user.email || "");
@@ -569,6 +660,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       if (r.error) { $("myTeams").innerHTML = '<li class="empty">Couldn\'t load your teams. Pull down to refresh.</li>'; return; }
       mine = (r.data || []).filter(function (x) { return x.teams; });
       drawMine();
+      if (curTab === "times") loadTimesHome(); else if (curTab === "scores") loadScores();
     });
   }
   /* ---------- performance times ---------- */
@@ -585,20 +677,57 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   function byDateOrder(a, b) { return String(a.perf_date).localeCompare(String(b.perf_date)) || String(a.compete).localeCompare(String(b.compete)); }
   function loadTimesHome() {
     var ids = mine.map(function (x) { return x.team_id; });
-    if (!ids.length) { $("timesCard").hidden = true; return; }
+    var empty = function (t) { $("timesList").innerHTML = '<p class="hint" style="margin:6px 0 0">' + t + '</p>'; };
+    if (!ids.length) { empty("Follow a team on My Teams and its performance times show up here."); return; }
     db.from("perf_times").select("*, events(name, start_date)").in("team_id", ids).gte("perf_date", today()).order("perf_date").then(function (r) {
       var rows = r.data || [];
-      if (r.error || !rows.length) { $("timesCard").hidden = true; return; }
+      if (r.error || !rows.length) { empty("No performance times yet. When a comp posts its performance order, your teams' times show up here."); return; }
       var html = "";
       mine.forEach(function (x) {
-        var t = x.teams, mineRows = rows.filter(function (p) { return p.team_id === x.team_id; });
-        if (!mineRows.length) return;
-        var firstEv = mineRows.slice().sort(byDateOrder)[0].event_id;
-        var evRows = mineRows.filter(function (p) { return p.event_id === firstEv; }).sort(byDateOrder);
-        html += '<p class="ptTitle">' + esc(t.name) + ' <span class="ptSub" style="font-weight:400">· ' + esc((evRows[0].events && evRows[0].events.name) || "") + '</span></p>' + evRows.map(ptBox).join("") + ptNote(evRows);
+        var t = x.teams, tr = rows.filter(function (p) { return p.team_id === x.team_id; }).sort(byDateOrder);
+        if (!tr.length) return;
+        var evOrder = []; tr.forEach(function (p) { if (evOrder.indexOf(p.event_id) < 0) evOrder.push(p.event_id); });
+        html += '<div class="ptTeam"><p class="ptTitle"><button class="link inline" type="button" data-open="' + t.id + '">' + esc(t.name) + '</button> <span class="ptSub" style="font-weight:400">· ' + esc(t.gyms ? t.gyms.name : "") + '</span></p>';
+        evOrder.forEach(function (eid) {
+          var evRows = tr.filter(function (p) { return p.event_id === eid; });
+          html += '<p class="small" style="margin:6px 0 0"><b>' + esc((evRows[0].events && evRows[0].events.name) || "") + '</b></p>' + evRows.map(ptBox).join("") + ptNote(evRows);
+        });
+        html += '</div>';
       });
-      $("timesList").innerHTML = html; $("timesCard").hidden = !html;
+      var none = mine.filter(function (x) { return !rows.some(function (p) { return p.team_id === x.team_id; }); }).map(function (x) { return x.teams.name; });
+      if (none.length) html += '<p class="hint" style="margin:14px 0 0">No times posted yet for ' + esc(none.join(", ")) + '.</p>';
+      $("timesList").innerHTML = html;
     });
+  }
+  $("timesList").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openTeam(+b.dataset.open); });
+  /* ---------- Scores tab ---------- */
+  function loadScores() {
+    var ids = mine.map(function (x) { return x.team_id; });
+    if (!ids.length) { $("scoresList").innerHTML = '<p class="hint">Follow a team on My Teams and its scores show up here.</p>'; return; }
+    db.from("results").select("team_id, place, score, division, status, events!inner(name, start_date, season)").in("team_id", ids).eq("events.season", SEASON).order("id").then(function (r) {
+      var rows = r.data || [];
+      var html = mine.map(function (x) {
+        var t = x.teams, tr = rows.filter(function (q) { return q.team_id === x.team_id && (q.status === "approved" || !q.status); })
+          .sort(function (a, b) { return String(b.events.start_date).localeCompare(String(a.events.start_date)); });
+        var sc = tr.filter(function (q) { return std(q.score); }), avg = sc.length ? sc.reduce(function (a, q) { return a + Number(q.score); }, 0) / sc.length : null;
+        var best = sc.length ? Math.max.apply(null, sc.map(function (q) { return Number(q.score); })) : null;
+        return '<div class="sc"><h3><button type="button" data-open="' + t.id + '">' + esc(t.name) + '</button></h3><p class="scSub">' + esc((t.gyms ? t.gyms.name : "") + (t.division ? " · " + t.division : "")) + '</p>' +
+          '<div class="scStats"><div><small>Season average</small><b>' + (avg == null ? "—" : fmt(avg)) + '</b></div><div><small>Best</small><b>' + (best == null ? "—" : fmt(best)) + '</b></div><div><small>Comps</small><b>' + tr.length + '</b></div></div>' +
+          (tr.length ? '<table>' + tr.map(function (q) { return '<tr><td>' + esc(q.events.name) + '<br><small>' + esc(q.division || "") + '</small></td><td>' + (q.place ? ord(q.place) + " · " : "") + fmt(q.score) + '</td></tr>'; }).join("") + '</table>' : '<p class="hint" style="margin:0">No scores yet this season.</p>') +
+          '<button class="link scOpen" type="button" data-open="' + t.id + '">' + (member ? "See your division and who you'll face ›" : "See this team's page ›") + '</button></div>';
+      }).join("");
+      if (!member) html += lockBox("Division rankings and who you'll face");
+      $("scoresList").innerHTML = html;
+    });
+  }
+  $("scoresList").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openTeam(+b.dataset.open); });
+  /* ---------- Account tab ---------- */
+  function drawAccount() {
+    var ok = !!(window.PublicKeyCredential && navigator.credentials);
+    $("acPkWrap").hidden = !ok;
+    var on = (function () { try { return localStorage.getItem("cst-pk") === "on"; } catch (e) { return false; } })();
+    $("acPkState").textContent = on ? "On for this phone" : "Off";
+    $("acPk").textContent = on ? "Set up Face ID on another device" : "Turn on Face ID sign-in";
   }
   function loadTimesTeam(id) {
     var boxes = [].slice.call($("tvBody").querySelectorAll("[data-pt]"));
@@ -612,7 +741,6 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     });
   }
   function drawMine() {
-    if (typeof loadTimesHome === "function" && uid) loadTimesHome();
     var full = mine.length >= maxTeams && !admin;
     $("myTeams").innerHTML = mine.length ? mine.map(function (x) {
       var t = x.teams;
@@ -708,6 +836,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   function closeTeam() { $("compView").hidden = true; curTeam = null; closeForms(); $("teamView").hidden = true; $("mineCard").hidden = false; }
   var curTeam = null, lastSeason = [];
   function openTeam(id) {
+    if (curTab !== "teams") setTab("teams", true);
     curTeam = id; closeForms();
     var row = mine.filter(function (x) { return x.team_id === id; })[0]; if (!row) return;
     var t = row.teams;
@@ -827,7 +956,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       db.from("profiles").select("access_until").eq("id", uid).maybeSingle().then(function (r) {
         var au = r.data && r.data.access_until;
         if (au && au >= today()) {
-          member = true; $("memberTag").textContent = admin ? "" : " · member";
+          member = true; $("memberTag").textContent = admin ? "Admin (everything unlocked)" : "Member"; $("acUpgrade").hidden = true;
           bar.textContent = "You're a member! Everything is unlocked."; drawMine(); if (curTeam) openTeam(curTeam);
           setTimeout(function () { bar.remove(); }, 6000);
         } else if (++tries < 40) setTimeout(poll, 3000);
@@ -1991,6 +2120,19 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       .finally(function () { b.disabled = false; });
   };
   function pkShow() { $("pkCard").hidden = !(PK_OK && !pkGet()); $("pkMsg").hidden = true; $("pkOn").hidden = false; $("pkNo").hidden = false; }
+  $("acPk").onclick = function () {
+    var b = this, m = $("acPkMsg");
+    var tell = function (t, k) { m.textContent = t; m.className = "msg " + (k || "err"); m.hidden = !t; };
+    b.disabled = true; tell("");
+    db.auth.registerPasskey().then(function (r) {
+      if (!r.error) { pkSet("on"); tell("Face ID sign-in is on.", "ok"); drawAccount(); return; }
+      var code = r.error.code || "";
+      if (code === "webauthn_credential_exists") { pkSet("on"); tell("Face ID sign-in is already on for this device.", "ok"); drawAccount(); }
+      else if (code === "passkey_disabled") tell("Face ID sign-in isn't available yet. Try again later.");
+      else if (code === "too_many_passkeys") tell("You've set up the most devices allowed.");
+      else if (!pkQuiet(r.error)) tell("That didn't work. Try again.");
+    }).catch(function (e) { if (!pkQuiet(e)) tell("That didn't work. Try again."); }).finally(function () { b.disabled = false; });
+  };
   $("pkNo").onclick = function () { pkSet("no"); $("pkCard").hidden = true; };
   $("pkOn").onclick = function () {
     var b = this, m = $("pkMsg");
@@ -2104,13 +2246,14 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
   $("instGo").onclick = open;
   $("instX").onclick = hideBar;
   $("instLink").onclick = function (e) { e.preventDefault(); open(); };
+  if ($("instLink2")) $("instLink2").onclick = function (e) { e.preventDefault(); open(); };
   $("instClose").onclick = function () { $("instDlg").close(); };
   $("instNative").onclick = function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.finally(function () { deferred = null; $("instDlg").close(); hideBar(); }); };
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; $("instNative").hidden = false; if (!standalone) $("instGo").textContent = "Install"; });
   window.addEventListener("appinstalled", hideBar);
   var seen = false; try { seen = localStorage.getItem("cst-inst") === "no"; } catch (e) {}
   if (mobile && !standalone && !seen) $("instBar").hidden = false;
-  if (standalone) $("instLink").parentNode && ($("instLink").hidden = true);
+  if (standalone && $("instLink").parentNode) $("instLink").parentNode.hidden = true;
 })();
 </script>
 </body>
