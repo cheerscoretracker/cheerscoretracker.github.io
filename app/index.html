@@ -501,7 +501,7 @@ body.tabbed #foot { display: none; }
   </div>
   <div class="pane" data-pane="admin" hidden>
     <section class="card" id="accessCard" hidden style="margin-top:14px">
-      <h2>Admin: free access</h2>
+      <h2>Admin: gifted memberships</h2>
       <p class="hint">For your daughters' teams, friends and testers. They need to create an account first.</p>
       <label for="acEmail">Their email</label>
       <input id="acEmail" type="email" autocomplete="off" placeholder="mom@example.com">
@@ -509,7 +509,7 @@ body.tabbed #foot { display: none; }
       <select id="acLen">
         <option value="renew">Every season (renews automatically)</option>
         <option value="season">This season only (through June 30, 2027)</option>
-        <option value="remove">Remove free access</option>
+        <option value="remove">Remove gifted membership</option>
       </select>
       <label for="acMax">Teams they can follow</label>
       <select id="acMax">
@@ -2145,7 +2145,7 @@ body.tabbed #foot { display: none; }
       var weekAgo = new Date(Date.now() - 7 * 864e5).toISOString();
       var fresh = users.filter(function (p) { return p.created_at && p.created_at >= weekAgo; }).length;
       var stat = function (n, label) { return "<div><b>" + n + "</b><span>" + label + "</span></div>"; };
-      $("usStats").innerHTML = stat(users.length, "accounts") + stat(paid, "paying members") + stat(free, "free access") +
+      $("usStats").innerHTML = stat(users.length, "accounts") + stat(paid, "paying members") + stat(free, "gifted memberships") +
         stat(users.length - paid - free, "free accounts") + (people.some(function (p) { return p.created_at; }) ? stat(fresh, "new this week") : "") +
         stat(new Set(follows.map(function (f) { return f.team_id; })).size, "teams followed");
       /* paying and free people, each in a drop-down, in the order they signed up */
@@ -2166,7 +2166,7 @@ body.tabbed #foot { display: none; }
             return '<li><span><b>' + esc(x.email || "?") + '</b><small>Signed up ' + day(x.signed_up) + " · " + extra + "</small></span></li>";
           }).join("") + "</ol></details>";
         };
-        $("usPaid").innerHTML = drop("Paying members", paidList, "paid") + drop("Free access", giftList, "gift") + drop("Free accounts", freeList, "free");
+        $("usPaid").innerHTML = drop("Paying members", paidList, "paid") + drop("Gifted memberships", giftList, "gift") + drop("Free accounts", freeList, "free");
       });
       var teams = {};
       follows.forEach(function (f) {
@@ -2221,7 +2221,7 @@ body.tabbed #foot { display: none; }
       $("acList").innerHTML = rows.length ? rows.map(function (x) {
         var when2 = x.access_until >= FOREVER ? "Every season" : x.access_until < now ? "Ended " + x.access_until : "Through " + x.access_until;
         return '<li><span><b>' + esc(x.display_name || x.email) + '</b><small>' + esc(x.email) + " · " + when2 + (x.max_teams ? " · " + x.max_teams + " teams" : "") + (x.access_note ? " · " + esc(x.access_note) : "") + '</small></span><button class="rm" type="button" data-acrm="' + esc(x.email) + '">Remove</button></li>';
-      }).join("") : '<li class="empty">No one has free access yet.</li>';
+      }).join("") : '<li class="empty">No one has a gifted membership yet.</li>';
     });
   }
   $("acGo").onclick = function () {
@@ -2234,14 +2234,14 @@ body.tabbed #foot { display: none; }
       var max = until ? +$("acMax").value : 3;
       return db.rpc("set_team_limit", { target_email: email, max_teams: max }).then(function (r2) {
         var extra = r2.error ? " (Run setup part 12 in Supabase to change team limits.)" : max > 3 ? " They can follow " + max + " teams." : "";
-        fsay("acMsg", (until ? "Done. " + email + " has full access." : "Removed free access for " + email + ".") + extra, "ok");
+        fsay("acMsg", (until ? "Done. " + email + " has full access." : "Removed the gifted membership for " + email + ".") + extra, "ok");
         $("acEmail").value = ""; $("acNote").value = ""; $("acMax").value = "3"; loadAccess();
       });
     }).finally(function () { btn.disabled = false; });
   };
   $("acList").addEventListener("click", function (e) {
     var b = e.target.closest("[data-acrm]"); if (!b) return;
-    if (!confirm("Remove free access for " + b.dataset.acrm + "?")) return;
+    if (!confirm("Remove the gifted membership for " + b.dataset.acrm + "?")) return;
     db.rpc("grant_access", { target_email: b.dataset.acrm, until: null, note: null }).then(function () {
       return db.rpc("set_team_limit", { target_email: b.dataset.acrm, max_teams: 3 });
     }).then(loadAccess, loadAccess);
