@@ -727,7 +727,7 @@ body.tabbed #foot { display: none; }
       (sub ? '<div class="ptSub">' + esc(sub) + '</div>' : '') + (steps.length > 1 ? '<div class="ptMore">Full timeline ›</div>' : '') + '</summary>' +
       (steps.length > 1 ? '<table>' + steps.map(function (x) { return '<tr' + (x[0] === "Compete" ? ' class="cmp"' : '') + '><td>' + x[0] + '</td><td>' + esc(x[1]) + '</td></tr>'; }).join("") + '</table>' : '') + '</details></div>';
   }
-  function ptNote(rows) { var n = (rows[0] && rows[0].note) || "Tentative performance order"; return '<p class="ptNote">' + esc(n) + '. Times can change, so check the official app at the comp.</p>'; }
+  function ptNote(rows) { var n = String((rows[0] && rows[0].note) || "Tentative performance order").replace(/[.\s]+$/, ""); return '<p class="ptNote">' + esc(n) + '. Times can change, so check the official app at the comp.</p>'; }
   function byDateOrder(a, b) { return String(a.perf_date).localeCompare(String(b.perf_date)) || String(a.compete).localeCompare(String(b.compete)); }
   function loadTimesHome() {
     var ids = mine.map(function (x) { return x.team_id; });
