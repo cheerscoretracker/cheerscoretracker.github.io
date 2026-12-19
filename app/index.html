@@ -927,6 +927,13 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           }
         }
       });
+      /* same gym spelled a little differently ("All Stars-Mesa" vs "All Stars - Mesa"): use the name already in the app */
+      var squash = function (x) { return low(x).replace(/[^a-z0-9]/g, ""); }, bySquash = {};
+      rows.forEach(function (g) { var k = squash(g.name); if (k && !bySquash[k]) bySquash[k] = g.name; });
+      (d.results || []).concat(d.schedule || [], d.bids || []).forEach(function (r) {
+        if (!r.gym) return; var k = squash(r.gym);
+        if (bySquash[k]) r.gym = bySquash[k]; else if (k) bySquash[k] = r.gym;
+      });
       (d.results || []).concat(d.schedule || []).forEach(function (r) {
         if (!wantGyms[low(r.gym)]) wantGyms[low(r.gym)] = r.gym;
         var k = key(r.gym, r.team); if (!wantTeams[k]) wantTeams[k] = { gym: r.gym, team: r.team, division: r.division || null };
