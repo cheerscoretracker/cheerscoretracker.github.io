@@ -141,6 +141,7 @@ textarea { resize: vertical; }
 #payDlg::backdrop { background: rgba(0,0,0,.45); }
 #payDlg h2 { margin: 0 0 6px; font-size: 20px; }
 #payDlg .go { margin-top: 12px; }
+.go.alt { background: #fff; color: var(--accent); border: 2px solid var(--accent); margin-top: 10px; }
 #payDlg .go.alt { background: #fff; color: var(--accent); border: 2px solid var(--accent); }
 #payDlg .small { margin: 10px 0 0; }
 .paidBar { background: #e7f7ec; color: #14532d; border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-weight: 600; }
@@ -180,6 +181,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="small" id="pwHint" hidden>At least 8 characters.</p>
       <button class="go" id="go" type="submit">Log in</button>
       <button class="link" type="button" id="forgot">Forgot your password?</button>
+      <button class="go alt" type="button" id="pkIn" hidden>Sign in with Face ID or fingerprint</button>
       <p class="msg" id="msg" role="status" hidden></p>
     </form>
   </section>
@@ -433,6 +435,13 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="msg ok" id="mergeMsg" role="status" hidden></p>
     </section>
 
+    <section class="card" id="pkCard" hidden>
+      <h2>Sign in faster</h2>
+      <p class="hint">Use Face ID or your fingerprint next time instead of typing your password.</p>
+      <button class="go" type="button" id="pkOn">Turn on Face ID sign-in</button>
+      <button class="link" type="button" id="pkNo">Not now</button>
+      <p class="msg" id="pkMsg" role="status" hidden></p>
+    </section>
     <p class="acct">Signed in as <b id="who"></b><span id="adminTag" hidden> · admin</span><span id="memberTag"></span><span id="manageWrap" hidden> · <a class="link inline" id="manageLink" href="#" target="_blank" rel="noopener">Manage membership</a></span> · <button class="link inline" id="out" type="button">Log out</button></p>
   </div>
 
@@ -491,7 +500,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("nameRow").hidden = m !== "up"; $("pwHint").hidden = m !== "up";
     $("pw").autocomplete = m === "up" ? "new-password" : "current-password";
     $("go").textContent = m === "up" ? "Create account" : "Log in";
-    $("forgot").hidden = m === "up";
+    $("forgot").hidden = m === "up"; if ($("pkIn")) $("pkIn").hidden = m === "up" || !(window.PublicKeyCredential && navigator.credentials);
     say("");
   }
   function plain(err) {
@@ -521,6 +530,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     if (uid === session.user.id) return;
     uid = session.user.id;
     $("who").textContent = session.user.email;
+    if (typeof pkShow === "function") pkShow();
     show("home"); closeTeam(); closePicker();
     db.from("profiles").select("*").eq("id", uid).maybeSingle().then(function (r) {
       var pr = r.data || {};
@@ -1872,11 +1882,48 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("go").disabled = true; return;
   }
   db = window.supabase.createClient(URL_, KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, experimental: { passkey: true } }
   });
   /* keep people signed in: ask the browser not to clear our saved login */
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   var recovering = /type=recovery/.test(location.hash);
+
+  /* Face ID / fingerprint (passkeys) */
+  var PK_OK = !!(window.PublicKeyCredential && navigator.credentials);
+  function pkGet() { try { return localStorage.getItem("cst-pk") || ""; } catch (e) { return ""; } }
+  function pkSet(v) { try { localStorage.setItem("cst-pk", v); } catch (e) {} }
+  function pkQuiet(err) { var t = ((err && (err.message || err.name)) || "") + ""; return /abort|cancel|NotAllowed|timed out/i.test(t); }
+  $("pkIn").hidden = !PK_OK;
+  $("pkIn").onclick = function () {
+    var b = this; b.disabled = true; say("");
+    db.auth.signInWithPasskey().then(function (r) {
+      if (!r.error) { pkSet("on"); return; }
+      var code = r.error.code || "";
+      if (code === "passkey_disabled") say("Face ID sign-in isn't turned on yet. Log in with your password.");
+      else if (code === "webauthn_credential_not_found") say("Face ID isn't set up for this account on this phone yet. Log in with your password, then tap Turn on Face ID sign-in.");
+      else if (!pkQuiet(r.error)) say("Face ID didn't work this time. Try again or log in with your password.");
+    }).catch(function (e) { if (!pkQuiet(e)) say("Face ID didn't work this time. Try again or log in with your password."); })
+      .finally(function () { b.disabled = false; });
+  };
+  function pkShow() { $("pkCard").hidden = !(PK_OK && !pkGet()); $("pkMsg").hidden = true; $("pkOn").hidden = false; $("pkNo").hidden = false; }
+  $("pkNo").onclick = function () { pkSet("no"); $("pkCard").hidden = true; };
+  $("pkOn").onclick = function () {
+    var b = this, m = $("pkMsg");
+    var tell = function (t, k) { m.textContent = t; m.className = "msg " + (k || "err"); m.hidden = !t; };
+    b.disabled = true; tell("");
+    db.auth.registerPasskey().then(function (r) {
+      if (!r.error) {
+        pkSet("on"); tell("Face ID sign-in is on. Next time, tap Sign in with Face ID or fingerprint.", "ok");
+        b.hidden = true; $("pkNo").hidden = true; setTimeout(function () { $("pkCard").hidden = true; }, 4000); return;
+      }
+      var code = r.error.code || "";
+      if (code === "webauthn_credential_exists") { pkSet("on"); tell("Face ID sign-in is already on for this phone.", "ok"); setTimeout(function () { $("pkCard").hidden = true; }, 3000); }
+      else if (code === "passkey_disabled") tell("Face ID sign-in isn't available yet. Try again later.");
+      else if (code === "too_many_passkeys") tell("You've set up the most devices allowed. Remove one first.");
+      else if (!pkQuiet(r.error)) tell("That didn't work. Try again.");
+    }).catch(function (e) { if (!pkQuiet(e)) tell("That didn't work. Try again."); })
+      .finally(function () { b.disabled = false; });
+  };
 
   $("forgot").onclick = function () {
     var email = $("email").value.trim();
