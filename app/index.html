@@ -174,12 +174,25 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         <p class="small">For cheer parents, athletes and fans ages 13+. Under 18? Ask a parent first. By creating an account you agree to the <a href="/terms.html" target="_blank">Terms</a> and <a href="/privacy.html" target="_blank">Privacy Policy</a>.</p>
       </div>
       <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="email" inputmode="email" required>
+      <input id="email" type="email" autocomplete="username" inputmode="email" required>
       <label for="pw">Password</label>
       <input id="pw" type="password" autocomplete="current-password" required>
       <p class="small" id="pwHint" hidden>At least 8 characters.</p>
       <button class="go" id="go" type="submit">Log in</button>
+      <button class="link" type="button" id="forgot">Forgot your password?</button>
       <p class="msg" id="msg" role="status" hidden></p>
+    </form>
+  </section>
+
+  <section class="card" id="resetCard" hidden>
+    <h2>Set a new password</h2>
+    <form id="resetForm" novalidate>
+      <input type="email" id="resetUser" autocomplete="username" hidden>
+      <label for="newPw">New password</label>
+      <input id="newPw" type="password" autocomplete="new-password" required>
+      <p class="small">At least 8 characters.</p>
+      <button class="go" type="submit" id="resetGo">Save new password</button>
+      <p class="msg" id="resetMsg" role="status" hidden></p>
     </form>
   </section>
 
@@ -477,6 +490,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     $("nameRow").hidden = m !== "up"; $("pwHint").hidden = m !== "up";
     $("pw").autocomplete = m === "up" ? "new-password" : "current-password";
     $("go").textContent = m === "up" ? "Create account" : "Log in";
+    $("forgot").hidden = m === "up";
     say("");
   }
   function plain(err) {
@@ -1856,7 +1870,36 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     show("auth"); say("Can't connect right now. Check your signal and reload the page.");
     $("go").disabled = true; return;
   }
-  db = window.supabase.createClient(URL_, KEY);
+  db = window.supabase.createClient(URL_, KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  /* keep people signed in: ask the browser not to clear our saved login */
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  var recovering = /type=recovery/.test(location.hash);
+
+  $("forgot").onclick = function () {
+    var email = $("email").value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { say("Type your email above, then tap Forgot your password? again."); $("email").focus(); return; }
+    var b = this; b.disabled = true;
+    db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/app/" }).then(function (r) {
+      if (r.error && !/rate|seconds/i.test(r.error.message || "")) say(plain(r.error));
+      else if (r.error) say("Please wait a minute before asking for another email.");
+      else say("Check your email for a link to set a new password. It can take a minute, so check spam too.", "ok");
+    }).finally(function () { b.disabled = false; });
+  };
+  $("resetForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pw = $("newPw").value, m = $("resetMsg");
+    var tell = function (t, k) { m.textContent = t; m.className = "msg " + (k || "err"); m.hidden = !t; };
+    if (pw.length < 8) { tell("Use at least 8 characters."); $("newPw").focus(); return; }
+    var b = $("resetGo"); b.disabled = true;
+    db.auth.updateUser({ password: pw }).then(function (r) {
+      if (r.error) { tell(plain(r.error)); return; }
+      tell("Saved! You're signed in.", "ok"); $("newPw").value = "";
+      recovering = false; history.replaceState(null, "", location.pathname);
+      setTimeout(function () { $("resetCard").hidden = true; db.auth.getSession().then(function (x) { uid = null; render(x.data.session); }); }, 900);
+    }).finally(function () { b.disabled = false; });
+  });
 
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -1883,8 +1926,17 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
 
   $("out").onclick = function () { db.auth.signOut(); };
 
-  db.auth.onAuthStateChange(function (_e, session) { render(session); });
-  db.auth.getSession().then(function (r) { render(r.data.session); }).catch(function () { show("auth"); });
+  db.auth.onAuthStateChange(function (ev, session) {
+    if (ev === "PASSWORD_RECOVERY" || (recovering && session)) {
+      recovering = true;
+      ["loading", "auth", "home"].forEach(function (k) { $(k).hidden = true; });
+      $("resetCard").hidden = false; if (session && session.user) $("resetUser").value = session.user.email || "";
+      setTimeout(function () { $("newPw").focus(); }, 50);
+      return;
+    }
+    render(session);
+  });
+  db.auth.getSession().then(function (r) { if (!recovering) render(r.data.session); }).catch(function () { show("auth"); });
 })();
 </script>
 <script data-goatcounter="https://heathernatoli.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
