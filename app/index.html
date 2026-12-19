@@ -61,6 +61,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .rm { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font: 600 14px var(--font-body); color: var(--muted); cursor: pointer; }
 .link { background: none; border: 0; padding: 12px 0 0; font: 600 15px var(--font-body); color: var(--accent); cursor: pointer; display: block; }
 .link.inline { display: inline; padding: 0; }
+.pt { border: 1px solid var(--line, #e6e3ee); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: #fff; }
+.pt summary { cursor: pointer; list-style: none; }
+.pt summary::-webkit-details-marker { display: none; }
+.pt .ptMain { font-weight: 700; font-size: 16px; }
+.pt .ptMain b { color: var(--accent); }
+.pt .ptSub { font-size: 13px; color: #6b6880; }
+.pt .ptMore { font-size: 13px; color: var(--accent); font-weight: 600; }
+.pt details[open] .ptMore { display: none; }
+.pt table { width: 100%; margin-top: 8px; font-size: 14px; border-collapse: collapse; }
+.pt td { padding: 4px 0; border-top: 1px solid #f0eef5; }
+.pt td:last-child { text-align: right; font-weight: 600; }
+.pt tr.cmp td { color: var(--accent); font-weight: 700; }
+.ptNote { font-size: 12px; color: #8a879b; margin: 2px 0 0; }
+.ptTitle { font-weight: 700; margin: 12px 0 2px; }
 .acct { text-align: center; color: var(--muted); font-size: 14px; margin: 18px 0 0; }
 .open { flex: 1; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
 .open b::after { content: " ›"; color: var(--accent); }
@@ -205,6 +219,12 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="hint" id="teamsHint">Pick the teams you want to follow. You can have up to 3.</p>
       <ul class="list" id="myTeams"></ul>
       <button class="go" id="addOpen" type="button">Add a team</button>
+    </section>
+
+    <section class="card" id="timesCard" hidden style="margin-top:14px">
+      <h2>Comp times</h2>
+      <p class="hint">Your teams' next performance times. Tap one for the full warm-up timeline.</p>
+      <div id="timesList"></div>
     </section>
 
     <section class="card" id="picker" hidden style="margin-top:14px">
@@ -551,7 +571,48 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       drawMine();
     });
   }
+  /* ---------- performance times ---------- */
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function ptDay(iso) { var p = String(iso || "").split("-"); if (p.length < 3) return ""; var d = new Date(+p[0], +p[1] - 1, +p[2]); return DAYS[d.getDay()] + ", " + MON[d.getMonth()] + " " + d.getDate(); }
+  function ptBox(r) {
+    var steps = [["Warm-up check-in", r.checkin], ["Mat", r.mat], ["Spring strip", r.strip], ["Spring floor", r.floor], ["On deck", r.ondeck], ["Compete", r.compete]].filter(function (x) { return x[1]; });
+    var sub = [r.hall, r.panel, r.run_order ? "#" + r.run_order + " in the hall" : ""].filter(Boolean).join(" · ");
+    return '<div class="pt"><details><summary><div class="ptMain">' + esc(ptDay(r.perf_date)) + ' · Compete <b>' + esc(r.compete || "TBA") + '</b></div>' +
+      (sub ? '<div class="ptSub">' + esc(sub) + '</div>' : '') + (steps.length > 1 ? '<div class="ptMore">Full timeline ›</div>' : '') + '</summary>' +
+      (steps.length > 1 ? '<table>' + steps.map(function (x) { return '<tr' + (x[0] === "Compete" ? ' class="cmp"' : '') + '><td>' + x[0] + '</td><td>' + esc(x[1]) + '</td></tr>'; }).join("") + '</table>' : '') + '</details></div>';
+  }
+  function ptNote(rows) { var n = (rows[0] && rows[0].note) || "Tentative performance order"; return '<p class="ptNote">' + esc(n) + '. Times can change, so check the official app at the comp.</p>'; }
+  function byDateOrder(a, b) { return String(a.perf_date).localeCompare(String(b.perf_date)) || String(a.compete).localeCompare(String(b.compete)); }
+  function loadTimesHome() {
+    var ids = mine.map(function (x) { return x.team_id; });
+    if (!ids.length) { $("timesCard").hidden = true; return; }
+    db.from("perf_times").select("*, events(name, start_date)").in("team_id", ids).gte("perf_date", today()).order("perf_date").then(function (r) {
+      var rows = r.data || [];
+      if (r.error || !rows.length) { $("timesCard").hidden = true; return; }
+      var html = "";
+      mine.forEach(function (x) {
+        var t = x.teams, mineRows = rows.filter(function (p) { return p.team_id === x.team_id; });
+        if (!mineRows.length) return;
+        var firstEv = mineRows.slice().sort(byDateOrder)[0].event_id;
+        var evRows = mineRows.filter(function (p) { return p.event_id === firstEv; }).sort(byDateOrder);
+        html += '<p class="ptTitle">' + esc(t.name) + ' <span class="ptSub" style="font-weight:400">· ' + esc((evRows[0].events && evRows[0].events.name) || "") + '</span></p>' + evRows.map(ptBox).join("") + ptNote(evRows);
+      });
+      $("timesList").innerHTML = html; $("timesCard").hidden = !html;
+    });
+  }
+  function loadTimesTeam(id) {
+    var boxes = [].slice.call($("tvBody").querySelectorAll("[data-pt]"));
+    if (!boxes.length) return;
+    db.from("perf_times").select("*").eq("team_id", id).in("event_id", boxes.map(function (b) { return +b.dataset.pt; })).then(function (r) {
+      var rows = (r.data || []).sort(byDateOrder);
+      boxes.forEach(function (b) {
+        var ev = rows.filter(function (p) { return p.event_id === +b.dataset.pt; });
+        b.innerHTML = ev.length ? '<p class="small" style="margin:8px 0 0"><b>Your performance times</b></p>' + ev.map(ptBox).join("") + ptNote(ev) : "";
+      });
+    });
+  }
   function drawMine() {
+    if (typeof loadTimesHome === "function" && uid) loadTimesHome();
     var full = mine.length >= maxTeams && !admin;
     $("myTeams").innerHTML = mine.length ? mine.map(function (x) {
       var t = x.teams;
@@ -677,7 +738,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var divReq = t.division
         ? fetchAll(function () { return db.from("results").select("team_id, score, teams(name, gyms(name)), events!inner(season)").eq("division", t.division).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (rows) { return { data: rows }; }, function () { return { data: [] }; })
         : Promise.resolve({ data: [] });
-      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); drawLast(); loadFiles(id); loadMatchups(id, t.division, mineRes); });
+      return Promise.all([fieldReq, divReq, loadBids()]).then(function (r2) { drawTeam(id, evs, mineRes, r2[0].data || []); drawDiv(id, t.division, r2[1].data || []); drawLast(); loadFiles(id); loadTimesTeam(id); loadMatchups(id, t.division, mineRes); });
     });
   }
   function drawTeam(id, evs, mineRes, field) {
@@ -711,7 +772,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       }
       else if (past) h += '<p class="hint" style="margin:0">No score on file for this one yet.</p>';
       if (rm) h += '<p style="margin:4px 0 0">' + rm + '</p>';
-      if (!mr && !past) h += '<div class="mu" data-mu="' + ev.id + '" data-name="' + esc(ev.name) + '"></div>';
+      if (!mr && !past) h += '<div data-pt="' + ev.id + '"></div><div class="mu" data-mu="' + ev.id + '" data-name="' + esc(ev.name) + '"></div>';
       return h + '</div>';
     }).join("");
   }
@@ -837,8 +898,10 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       var resReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
         return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (r) { return { data: r }; });
       }) : Promise.resolve([]);
-      return Promise.all([resReq, loadBids(), Promise.resolve(lastRowsPre)]).then(function (r2) {
-        var lastRows = r2[2] || [];
+      var ptReq = ids.length ? db.from("perf_times").select("team_id, event_id, perf_date, compete").in("event_id", evIds).in("team_id", ids.concat([id])).then(function (r) { return r.data || []; }).catch(function () { return []; }) : Promise.resolve([]);
+      return Promise.all([resReq, loadBids(), Promise.resolve(lastRowsPre), ptReq]).then(function (r2) {
+        var lastRows = r2[2] || [], ptOf = {};
+        (r2[3] || []).slice().sort(byDateOrder).forEach(function (p) { var k = p.event_id + "|" + p.team_id; (ptOf[k] = ptOf[k] || []).push(DAYS[new Date(p.perf_date + "T12:00").getDay()] + " " + p.compete); });
         var res = r2[0], stats = {}, mineByEv = {};
         res.forEach(function (r) {
           if (r.team_id === id) { mineByEv[r.event_id] = r; return; }
@@ -867,6 +930,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
           box.innerHTML = '<p class="small" style="margin:8px 0 4px"><b>Who you\'ll face</b> · ' + list.length + ' team' + (list.length === 1 ? "" : "s") + ' so far</p>' +
             cutTable(list.map(function (m, i) {
               var t = m.x.t, h2h = (m.w || m.l) ? '<br><small>Head to head: you ' + m.w + "–" + m.l + "</small>" : "";
+              var pt = ptOf[box.dataset.mu + "|" + t.id]; if (pt) h2h += '<br><small>Competes ' + esc(pt.join(" & ")) + '</small>';
               return "<tr><td>" + (i + 1) + "</td><td>" + esc((t.gyms ? t.gyms.name + " " : "") + t.name) + bidPills(t.id) + (m.x.tentative ? ' <span class="tag">tentative</span>' : "") + (m.x.noSize ? (admin ? ' <select class="sizeSel" data-setsize="' + t.id + '" data-div="' + esc(t.division || "") + '" aria-label="Set size for ' + esc(t.name) + '"><option value="">size not listed ▾</option><option>XSmall</option><option>Small</option><option>Medium</option><option>Large</option></select>' : ' <span class="tag">size not listed</span>') : "") + h2h + "</td><td>" +
                 (m.avg == null ? "—" : fmt(m.avg) + "<br><small>(" + fmt(m.best) + ")</small>") + "</td></tr>";
             }), list.length, '<tr><td></td><td class="small">Team</td><td class="small">Avg (best)</td></tr>') + likelyHtml;
@@ -930,11 +994,11 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       /* same gym spelled a little differently ("All Stars-Mesa" vs "All Stars - Mesa"): use the name already in the app */
       var squash = function (x) { return low(x).replace(/[^a-z0-9]/g, ""); }, bySquash = {};
       rows.forEach(function (g) { var k = squash(g.name); if (k && !bySquash[k]) bySquash[k] = g.name; });
-      (d.results || []).concat(d.schedule || [], d.bids || []).forEach(function (r) {
+      (d.results || []).concat(d.schedule || [], d.bids || [], d.times || []).forEach(function (r) {
         if (!r.gym) return; var k = squash(r.gym);
         if (bySquash[k]) r.gym = bySquash[k]; else if (k) bySquash[k] = r.gym;
       });
-      (d.results || []).concat(d.schedule || []).forEach(function (r) {
+      (d.results || []).concat(d.schedule || [], d.times || []).forEach(function (r) {
         if (!wantGyms[low(r.gym)]) wantGyms[low(r.gym)] = r.gym;
         var k = key(r.gym, r.team); if (!wantTeams[k]) wantTeams[k] = { gym: r.gym, team: r.team, division: r.division || null };
       });
@@ -962,7 +1026,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       return inChunks(add, 500, function (part) { return db.from("events").insert(part).select("id, name"); });
     }).then(function (rows) {
       rows.forEach(function (e) { events[low(e.name)] = e.id; n.events++; });
-      var bad = (d.results || []).concat(d.schedule || []).filter(function (x) { return !events[low(x.event)]; })[0];
+      var bad = (d.results || []).concat(d.schedule || [], d.times || []).filter(function (x) { return !events[low(x.event)]; })[0];
       if (bad) throw { message: 'The file mentions a comp that isn\'t in its events list: "' + bad.event + '"' };
       var ids = {}; (d.results || []).forEach(function (x) { ids[events[low(x.event)]] = 1; }); ids = Object.keys(ids).map(Number);
       progress("Checking scores already loaded…");
@@ -981,6 +1045,20 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
         .filter(function (x) { var k = x.team_id + "|" + x.event_id; if (seen[k]) return false; seen[k] = 1; return true; });
       n.schedule = add.length;
       return inChunks(add, 500, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id" }); });
+    }).then(function () {
+      /* performance times: a new order for a comp replaces the old one */
+      if (!(d.times || []).length) return null;
+      var seenT = {}, rowsT = d.times.map(function (x) {
+        return { event_id: events[low(x.event)], team_id: teams[key(x.gym, x.team)], perf_date: x.date, hall: x.hall || null, panel: x.panel || null, run_order: x.order || null,
+          checkin: x.checkin || null, mat: x.mat || null, strip: x.strip || null, floor: x.floor || null, ondeck: x.ondeck || null, compete: x.compete || null, note: d.times_note || null };
+      }).filter(function (x) { var k = x.event_id + "|" + x.team_id + "|" + x.perf_date; if (!x.team_id || !x.event_id || seenT[k]) return false; seenT[k] = 1; return true; });
+      var evT = {}; rowsT.forEach(function (x) { evT[x.event_id] = 1; });
+      progress("Adding " + rowsT.length + " performance times…");
+      return db.from("perf_times").delete().in("event_id", Object.keys(evT).map(Number)).then(function (r) {
+        if (r.error) throw { message: "Performance times aren't set up yet. Run setup_13.sql in Supabase first." };
+        n.times = rowsT.length;
+        return inChunks(rowsT, 500, function (part) { return db.from("perf_times").insert(part); });
+      });
     }).then(function () {
       if (!(d.bids || []).length) return null;
       // match bid teams to teams already in the app: exact gym + team, then the same full name ignoring spaces and dashes
@@ -1026,7 +1104,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
     f.text().then(function (txt) { var d; try { d = JSON.parse(txt); } catch (e) { throw { message: "That file isn't a data file. Choose the .json file I sent you (it ends in .json)." }; } return importData(d, isay); }).then(function (n) {
-      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
+      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
     }).catch(function (e) { isay("That file didn't load: " + ((e && e.message) || "unknown problem") + ". Nothing else was changed after that point.", "err"); })
       .finally(function () { btn.disabled = false; });
