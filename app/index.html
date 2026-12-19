@@ -189,6 +189,8 @@ body.tabbed #foot { display: none; }
 .sc .scOpen { margin-top: 8px; }
 .ptLocked { padding: 12px 14px; }
 .ptBlank { display: inline-block; min-width: 64px; padding: 0 8px; border-radius: 6px; background: #eceaf2; color: #9a96ad; font-weight: 700; letter-spacing: 1px; text-align: center; }
+.ntRow { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 15px; min-height: 44px; border-top: 1px solid var(--line, #e6e3ee); }
+.ntRow input { width: 20px; height: 20px; accent-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -248,6 +250,13 @@ body.tabbed #foot { display: none; }
       <button class="go" type="button" id="pkOn">Turn on Face ID sign-in</button>
       <button class="link" type="button" id="pkNo">Not now</button>
       <p class="msg" id="pkMsg" role="status" hidden></p>
+    </section>
+    <section class="card" id="ntCard" hidden style="margin-bottom:14px">
+      <h2>Get notified</h2>
+      <p class="hint">Know the moment your times post, scores come in, or a team in your division gets a bid.</p>
+      <button class="go" type="button" id="ntCardOn">Turn on notifications</button>
+      <button class="link" type="button" id="ntCardNo">Not now</button>
+      <p class="msg" id="ntCardMsg" role="status" hidden></p>
     </section>
     <section class="card" id="mineCard">
       <h2>My teams</h2>
@@ -452,6 +461,19 @@ body.tabbed #foot { display: none; }
         <p class="small" style="margin:0 0 6px"><b>Face ID sign-in</b> · <span id="acPkState"></span></p>
         <button class="go plain" type="button" id="acPk">Turn on Face ID sign-in</button>
         <p class="msg" id="acPkMsg" role="status" hidden></p>
+      </div>
+      <div id="ntWrap" style="margin-top:14px">
+        <p class="small" style="margin:0 0 6px"><b>Notifications</b> · <span id="ntState">Off</span></p>
+        <p class="small" id="ntIos" hidden style="margin:0 0 6px">On iPhone, add the app to your home screen first, then open it from there to turn on notifications.</p>
+        <p class="small" id="ntNo" hidden style="margin:0 0 6px">This browser can't show notifications. Try Chrome or Safari.</p>
+        <button class="go plain" type="button" id="ntOn">Turn on notifications</button>
+        <div id="ntPrefs" hidden style="margin-top:8px">
+          <label class="ntRow"><input type="checkbox" data-np="times"> Your times are posted</label>
+          <label class="ntRow"><input type="checkbox" data-np="scores"> Scores are in</label>
+          <label class="ntRow"><input type="checkbox" data-np="bids"> Bids for your teams and division</label>
+          <label class="ntRow"><input type="checkbox" data-np="compweek"> Comp week heads-up</label>
+        </div>
+        <p class="msg" id="ntMsg" role="status" hidden></p>
       </div>
       <ul class="acctLinks">
         <li><a href="#" id="instLink">How to add the app to your home screen</a></li>
@@ -738,8 +760,79 @@ body.tabbed #foot { display: none; }
     });
   }
   $("scoresList").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openTeam(+b.dataset.open); });
+  /* ---------- notifications ---------- */
+  var ntOK = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  var ntIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var ntStand = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  function b64u(s) { var p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function ntSub() { return ntOK ? navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).catch(function () { return null; }) : Promise.resolve(null); }
+  function ntTurnOn() {
+    if (!ntOK) return Promise.reject({ message: "This browser can't show notifications." });
+    if (ntIOS && !ntStand) return Promise.reject({ message: "On iPhone, add the app to your home screen first, then open it from there." });
+    return Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") throw { message: "Notifications are blocked. Turn them on for Cheer Score Tracker in your phone's settings." };
+      return db.functions.invoke("notify", { body: { action: "key" } });
+    }).then(function (r) {
+      if (r.error || !r.data || !r.data.key) throw { message: "Notifications aren't ready yet. Try again later." };
+      return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(r.data.key) }); })
+        .catch(function () { throw { message: "Couldn't turn on notifications on this device. Try again." }; });
+    }).then(function (sub) {
+      var j = sub.toJSON();
+      return db.from("push_subs").upsert({ endpoint: j.endpoint, user_id: uid, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: "endpoint" });
+    }).then(function (r) {
+      if (r.error) throw { message: "Couldn't save this device. Try again." };
+      try { localStorage.setItem("cst-nt", "on"); } catch (e) {}
+      db.functions.invoke("notify", { body: { action: "test" } });
+    });
+  }
+  function ntForget() {
+    return ntSub().then(function (sub) {
+      if (!sub) return null;
+      return db.from("push_subs").delete().eq("endpoint", sub.endpoint).then(function () { return sub.unsubscribe(); });
+    }).catch(function () { return null; });
+  }
+  function ntCardCheck() {
+    var dismissed = false; try { dismissed = localStorage.getItem("cst-nt") === "no"; } catch (e) {}
+    if (!ntOK || dismissed || (ntIOS && !ntStand) || !mine.length) { $("ntCard").hidden = true; return; }
+    ntSub().then(function (sub) { $("ntCard").hidden = !!sub || (window.Notification && Notification.permission === "denied"); });
+  }
+  $("ntCardOn").onclick = function () {
+    var b = this, m = $("ntCardMsg"); b.disabled = true; m.hidden = true;
+    ntTurnOn().then(function () { $("ntCard").hidden = true; }).catch(function (e) { m.textContent = e.message || "That didn't work."; m.className = "msg err"; m.hidden = false; }).finally(function () { b.disabled = false; });
+  };
+  $("ntCardNo").onclick = function () { $("ntCard").hidden = true; try { localStorage.setItem("cst-nt", "no"); } catch (e) {} };
+  function drawNotif() {
+    $("ntIos").hidden = !(ntOK && ntIOS && !ntStand); $("ntNo").hidden = ntOK || ntIOS;
+    $("ntOn").hidden = !ntOK || (ntIOS && !ntStand);
+    ntSub().then(function (sub) {
+      $("ntState").textContent = sub ? "On for this device" : "Off";
+      $("ntOn").textContent = sub ? "Turn off on this device" : "Turn on notifications";
+      $("ntPrefs").hidden = !sub;
+      if (!sub || !uid) return;
+      db.from("notif_prefs").select("*").eq("user_id", uid).maybeSingle().then(function (r) {
+        var p = r.data || {};
+        [].forEach.call(document.querySelectorAll("[data-np]"), function (c) { c.checked = p[c.dataset.np] !== false; });
+      });
+    });
+  }
+  $("ntOn").onclick = function () {
+    var b = this, m = $("ntMsg"); b.disabled = true; m.hidden = true;
+    ntSub().then(function (sub) { return sub ? ntForget() : ntTurnOn(); })
+      .then(function () { drawNotif(); ntCardCheck(); })
+      .catch(function (e) { m.textContent = e.message || "That didn't work."; m.className = "msg err"; m.hidden = false; })
+      .finally(function () { b.disabled = false; });
+  };
+  $("ntPrefs").addEventListener("change", function () {
+    var row = { user_id: uid };
+    [].forEach.call(document.querySelectorAll("[data-np]"), function (c) { row[c.dataset.np] = c.checked; });
+    db.from("notif_prefs").upsert(row, { onConflict: "user_id" }).then(function (r) {
+      var m = $("ntMsg"); m.textContent = r.error ? "Couldn't save. Try again." : "Saved."; m.className = "msg " + (r.error ? "err" : "ok"); m.hidden = false;
+      setTimeout(function () { m.hidden = true; }, 1500);
+    });
+  });
   /* ---------- Account tab ---------- */
   function drawAccount() {
+    drawNotif();
     var ok = !!(window.PublicKeyCredential && navigator.credentials);
     $("acPkWrap").hidden = !ok;
     var on = (function () { try { return localStorage.getItem("cst-pk") === "on"; } catch (e) { return false; } })();
@@ -758,6 +851,7 @@ body.tabbed #foot { display: none; }
     });
   }
   function drawMine() {
+    if (typeof ntCardCheck === "function") ntCardCheck();
     var full = mine.length >= maxTeams && !admin;
     $("myTeams").innerHTML = mine.length ? mine.map(function (x) {
       var t = x.teams;
@@ -1112,7 +1206,7 @@ body.tabbed #foot { display: none; }
   }
   function importData(d, progress) {
     var SEAS = d.season || SEASON;
-    var gyms = {}, teams = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0, bids: 0 };
+    var gyms = {}, teams = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0, bids: 0, notify: { times: [], results: [], bids: [] } };
     var low = function (x) { return String(x).trim().toLowerCase(); };
     var key = function (g, t) { return low(g) + "|" + low(t); };
     var wantGyms = {}, wantTeams = {};
@@ -1184,6 +1278,7 @@ body.tabbed #foot { display: none; }
       var add = (d.results || []).map(function (x) { return { event_id: events[low(x.event)], team_id: teams[key(x.gym, x.team)], division: x.division || null, place: x.place || null, score: x.score == null ? null : x.score, note: x.note || null, source: "public", status: "approved" }; })
         .filter(function (x) { var k = x.event_id + "|" + x.team_id; if (have[k]) return false; have[k] = 1; return true; });
       n.results = add.length;
+      n.notify.results = add.map(function (x) { return { event_id: x.event_id, team_id: x.team_id }; });
       progress("Adding " + add.length + " scores…");
       return inChunks(add, 500, function (part) { return db.from("results").insert(part); });
     }).then(function () {
@@ -1213,6 +1308,7 @@ body.tabbed #foot { display: none; }
       }, Promise.resolve(null)).then(function (r) {
         if (r && r.error) throw { message: "Performance times aren't set up yet. Run setup_13.sql in Supabase first." };
         n.times = rowsT.length;
+        var seenN = {}; n.notify.times = rowsT.filter(function (x) { var k = x.event_id + "|" + x.team_id; if (seenN[k]) return false; seenN[k] = 1; return true; }).map(function (x) { return { event_id: x.event_id, team_id: x.team_id }; });
         return inChunks(rowsT, 500, function (part) { return db.from("perf_times").insert(part); });
       });
     }).then(function () {
@@ -1252,8 +1348,14 @@ body.tabbed #foot { display: none; }
       var seen = {}, add = (d.bids || []).map(function (x) { return { team_id: x._id, eos: x.eos, bid_type: x.type, division: x.division || null, event_name: x.event || null, awarded_on: x.date || null, season: SEAS }; })
         .filter(function (x) { var k = x.team_id + "|" + x.eos; if (!x.team_id || seen[k]) return false; seen[k] = 1; return true; });
       n.bids = add.length; bidMap = null;
-      if (add.length) progress("Adding " + add.length + " bids…");
-      return inChunks(add, 500, function (part) { return db.from("bids").upsert(part, { onConflict: "team_id,eos,season" }); });
+      if (!add.length) return null;
+      progress("Checking bids already loaded…");
+      return fetchAll(function () { return db.from("bids").select("team_id, eos").eq("season", SEAS).order("id"); }).then(function (old) {
+        var had = {}; old.forEach(function (b) { had[b.team_id + "|" + b.eos] = 1; });
+        n.notify.bids = add.filter(function (x) { return !had[x.team_id + "|" + x.eos]; }).map(function (x) { return { team_id: x.team_id, eos: x.eos, bid_type: x.bid_type, division: x.division }; });
+        progress("Adding " + add.length + " bids…");
+        return inChunks(add, 500, function (part) { return db.from("bids").upsert(part, { onConflict: "team_id,eos,season" }); });
+      });
     }).then(function () { return n; });
   }
   $("impGo").onclick = function () {
@@ -1262,6 +1364,14 @@ body.tabbed #foot { display: none; }
     f.text().then(function (txt) { var d; try { d = JSON.parse(txt); } catch (e) { throw { message: "That file isn't a data file. Choose the .json file I sent you (it ends in .json)." }; } return importData(d, isay); }).then(function (n) {
       isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
+      var nt = n.notify, cnt = nt.times.length + nt.results.length + nt.bids.length;
+      if (cnt) {
+        var said = $("impMsg") ? $("impMsg").textContent : "";
+        db.functions.invoke("notify", { body: { action: "load", times: nt.times, results: nt.results, bids: nt.bids } }).then(function (r) {
+          var x = r.data || {};
+          isay(said + (r.error || x.error ? " Notifications weren't sent (the notify program isn't set up yet)." : " Notifications sent: " + (x.sent || 0) + "."), "ok");
+        });
+      }
     }).catch(function (e) { isay("That file didn't load: " + ((e && e.message) || "unknown problem") + ". Nothing else was changed after that point.", "err"); })
       .finally(function () { btn.disabled = false; });
   };
@@ -2233,7 +2343,7 @@ body.tabbed #foot { display: none; }
       .finally(function () { btn.disabled = false; btn.textContent = label; });
   });
 
-  $("out").onclick = function () { db.auth.signOut(); };
+  $("out").onclick = function () { ntForget().finally(function () { db.auth.signOut(); }); };
   /* ---------- delete account (required by the App Store and Google Play) ---------- */
   $("delOpen").onclick = function () { $("delBox").hidden = false; $("delSub").hidden = $("manageWrap").hidden; $("delMsg").hidden = true; $("delBox").scrollIntoView({ block: "center" }); };
   $("delNo").onclick = function () { $("delBox").hidden = true; };
