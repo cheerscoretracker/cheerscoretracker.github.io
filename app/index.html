@@ -1332,6 +1332,7 @@ body.tabbed #foot { display: none; }
         if (bySquash[k]) r.gym = bySquash[k]; else if (k) bySquash[k] = r.gym;
       });
       (d.results || []).concat(d.schedule || [], d.times || []).forEach(function (r) {
+        if (r.team) r.team = String(r.team).replace(/\s*\*+\s*$/, "").trim();
         if (!wantGyms[low(r.gym)]) wantGyms[low(r.gym)] = r.gym;
         var k = key(r.gym, r.team); if (!wantTeams[k]) wantTeams[k] = { gym: r.gym, team: r.team, division: r.division || null };
       });
@@ -1346,6 +1347,9 @@ body.tabbed #foot { display: none; }
       // a team that also exists this season keeps one row, so its history stays together
       rows.filter(function (t) { return t.season !== SEASON; }).concat(rows.filter(function (t) { return t.season === SEASON; }))
         .forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; teamDiv[t.id] = t.division || ""; });
+      var sq = function (x) { return low(x).replace(/[^a-z0-9]/g, ""); }, teamsSq = {};
+      Object.keys(teams).forEach(function (k) { var p2 = k.split("|"); var sk = p2[0] + "|" + sq(p2.slice(1).join("|")); if (!teamsSq[sk]) teamsSq[sk] = teams[k]; });
+      Object.keys(wantTeams).forEach(function (k) { if (teams[k]) return; var w = wantTeams[k], sk = low(w.gym) + "|" + sq(w.team); if (teamsSq[sk]) teams[k] = teamsSq[sk]; });
       var add = Object.keys(wantTeams).filter(function (k) { return !teams[k]; }).map(function (k) { var w = wantTeams[k]; return { gym_id: gyms[low(w.gym)], name: w.team, division: w.division, season: SEAS }; });
       progress("Adding " + add.length + " teams…");
       return inChunks(add, 500, function (part) { return db.from("teams").insert(part).select("id, gym_id, name"); });
