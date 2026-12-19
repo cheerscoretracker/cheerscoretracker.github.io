@@ -197,6 +197,11 @@ body.tabbed #foot { display: none; }
 .usdrop { border: 1px solid var(--line, #e6e3ee); border-radius: 12px; padding: 0 12px; margin: 8px 0; }
 .usdrop summary { cursor: pointer; font-weight: 700; padding: 12px 0; min-height: 44px; box-sizing: border-box; }
 .usdrop ol { padding-left: 0; margin: 0 0 10px; }
+.po { list-style: none; padding: 0; margin: 4px 0 0; }
+.po li { padding: 8px 0; border-top: 1px solid #f0eef5; font-size: 15px; line-height: 1.4; }
+.po li.us { background: #fdf0f6; margin: 0 -8px; padding: 8px; border-radius: 8px; }
+.po li > b:first-child { white-space: nowrap; }
+.tag.us { background: #fde2ee; color: var(--accent); }
 </style>
 </head>
 <body>
@@ -1165,11 +1170,18 @@ body.tabbed #foot { display: none; }
       var resReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
         return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (r) { return { data: r }; });
       }) : Promise.resolve([]);
-      var ptReq = ids.length ? db.from("perf_times").select("team_id, event_id, perf_date, compete").in("event_id", evIds).in("team_id", ids.concat([id])).then(function (r) { return r.data || []; }).catch(function () { return []; }) : Promise.resolve([]);
-      return Promise.all([resReq, loadBids(), Promise.resolve(lastRowsPre), ptReq]).then(function (r2) {
+      var ptReq = ids.length ? db.from("perf_times").select("team_id, event_id, perf_date, compete, run_order").in("event_id", evIds).in("team_id", ids.concat([id])).then(function (r) { return r.data || []; }).catch(function () { return []; }) : Promise.resolve([]);
+      var prevReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
+        return fetchAll(function () { return db.from("results").select("team_id, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", PREV).order("id"); }).then(function (r) { return { data: r }; });
+      }).catch(function () { return []; }) : Promise.resolve([]);
+      return Promise.all([resReq, loadBids(), Promise.resolve(lastRowsPre), ptReq, prevReq]).then(function (r2) {
+        var prevAvg = {}; (r2[4] || []).forEach(function (r) { if (!std(r.score)) return; var a = prevAvg[r.team_id] || (prevAvg[r.team_id] = { n: 0, sum: 0 }); a.n++; a.sum += Number(r.score); });
+        var mins = function (t) { var m = /(\d+):(\d+)\s*(AM|PM)/i.exec(t || ""); if (!m) return 9999; var h = +m[1] % 12 + (/pm/i.test(m[3]) ? 12 : 0); return h * 60 + +m[2]; };
+        var ptSort = {}; (r2[3] || []).forEach(function (p) { var k = p.event_id + "|" + p.team_id, v = String(p.perf_date) + String(10000 + mins(p.compete)); if (!ptSort[k] || v < ptSort[k]) ptSort[k] = v; });
         var lastRows = r2[2] || [], ptOf = {};
         (r2[3] || []).slice().sort(byDateOrder).forEach(function (p) { var k = p.event_id + "|" + p.team_id; (ptOf[k] = ptOf[k] || []).push(DAYS[new Date(p.perf_date + "T12:00").getDay()] + " " + p.compete); });
-        var res = r2[0], stats = {}, mineByEv = {};
+        var res = r2[0], stats = {}, mineByEv = {}, myStat = { n: 0, sum: 0 };
+        res.forEach(function (r) { if (r.team_id === id && std(r.score)) { myStat.n++; myStat.sum += Number(r.score); } });
         res.forEach(function (r) {
           if (r.team_id === id) { mineByEv[r.event_id] = r; return; }
           var st = stats[r.team_id] || (stats[r.team_id] = { n: 0, sum: 0, best: 0, rows: [] });
@@ -1192,6 +1204,20 @@ body.tabbed #foot { display: none; }
           if (!list.length) {
             if (likelyHtml) { box.innerHTML = '<p class="small" style="margin:6px 0 0">No other ' + esc(division) + ' teams have added this comp yet.</p>' + likelyHtml; return; }
             box.innerHTML = '<p class="small" style="margin:6px 0 0">No other ' + esc(division) + ' teams have added this comp yet. This fills in as more parents add their schedules.</p>';
+            return;
+          }
+          var evK = box.dataset.mu, timed = list.filter(function (m) { return ptOf[evK + "|" + m.x.t.id]; });
+          if (timed.length) {
+            var me = mine.filter(function (x) { return x.team_id === id; })[0], meT = me ? me.teams : { name: $("tvName").textContent };
+            var seq = list.map(function (m) { return { id: m.x.t.id, name: (m.x.t.gyms ? m.x.t.gyms.name + " " : "") + m.x.t.name, avg: m.avg, tentative: m.x.tentative }; });
+            seq.push({ id: id, name: (meT.gyms ? meT.gyms.name + " " : "") + meT.name, avg: myStat.n ? myStat.sum / myStat.n : null, me: true });
+            seq.sort(function (a, b) { return String(ptSort[evK + "|" + a.id] || "z").localeCompare(String(ptSort[evK + "|" + b.id] || "z")); });
+            var multiDay = seq.some(function (x) { var p = ptOf[evK + "|" + x.id]; return p && (p.length > 1 || p[0].slice(0, 3) !== (ptOf[evK + "|" + seq[0].id] || [""])[0].slice(0, 3)); });
+            box.innerHTML = '<p class="small" style="margin:8px 0 4px"><b>Who you\'ll face</b> · ' + list.length + ' other team' + (list.length === 1 ? "" : "s") + ' · in performance order</p><ul class="po">' + seq.map(function (x) {
+              var p = ptOf[evK + "|" + x.id], when = p ? p.map(function (s2) { return multiDay ? s2 : s2.slice(4); }).join(" & ") : "Time TBA", pa = prevAvg[x.id];
+              return '<li' + (x.me ? ' class="us"' : "") + '><b>' + esc(when) + '</b> · ' + (x.me ? "<b>" + esc(x.name) + '</b> <span class="tag us">Your team</span>' : '<button class="tlink" type="button" data-other="' + x.id + '">' + esc(x.name) + "</button>") + bidPills(x.id) +
+                (x.tentative ? ' <span class="tag">tentative</span>' : "") + ' · ' + (x.avg != null ? "this season " + fmt(x.avg) : "no scores yet this season") + (pa ? ' <span class="small">(last season ' + fmt(pa.sum / pa.n) + ")</span>" : "") + "</li>";
+            }).join("") + "</ul>" + likelyHtml;
             return;
           }
           box.innerHTML = '<p class="small" style="margin:8px 0 4px"><b>Who you\'ll face</b> · ' + list.length + ' team' + (list.length === 1 ? "" : "s") + ' so far</p>' +
