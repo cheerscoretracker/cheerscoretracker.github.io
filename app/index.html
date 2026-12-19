@@ -193,6 +193,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       <p class="small">At least 8 characters.</p>
       <button class="go" type="submit" id="resetGo">Save new password</button>
       <p class="msg" id="resetMsg" role="status" hidden></p>
+      <button class="go" type="button" id="resetDone" hidden>Go to my teams</button>
     </form>
   </section>
 
@@ -1887,6 +1888,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
       else say("Check your email for a link to set a new password. It can take a minute, so check spam too.", "ok");
     }).finally(function () { b.disabled = false; });
   };
+  $("resetDone").onclick = function () { $("resetCard").hidden = true; db.auth.getSession().then(function (x) { uid = null; render(x.data.session); }); };
   $("resetForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var pw = $("newPw").value, m = $("resetMsg");
@@ -1895,9 +1897,15 @@ footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 2
     var b = $("resetGo"); b.disabled = true;
     db.auth.updateUser({ password: pw }).then(function (r) {
       if (r.error) { tell(plain(r.error)); return; }
-      tell("Saved! You're signed in.", "ok"); $("newPw").value = "";
-      recovering = false; history.replaceState(null, "", location.pathname);
-      setTimeout(function () { $("resetCard").hidden = true; db.auth.getSession().then(function (x) { uid = null; render(x.data.session); }); }, 900);
+      var standalone = (window.navigator.standalone === true) || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+      $("newPw").value = ""; recovering = false; history.replaceState(null, "", location.pathname);
+      if (standalone) {
+        tell("Saved! You're signed in.", "ok");
+        setTimeout(function () { $("resetCard").hidden = true; db.auth.getSession().then(function (x) { uid = null; render(x.data.session); }); }, 900);
+      } else {
+        tell("All set! You're signed in here. If you use the Cheer Scores icon on your home screen, open it and log in once with your new password.", "ok");
+        $("resetGo").hidden = true; $("resetDone").hidden = false;
+      }
     }).finally(function () { b.disabled = false; });
   });
 
