@@ -1436,6 +1436,30 @@ body.tabbed #foot { display: none; }
             });
           });
         }, Promise.resolve());
+      }).then(function () {
+        /* check: every division in the app matches the file, and no two teams share a slot */
+        progress("Checking every division…");
+        var dk = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+        return Object.keys(evT).reduce(function (p, eid) {
+          return p.then(function () {
+            return fetchAll(function () { return db.from("perf_times").select("*").eq("event_id", +eid).order("team_id").order("perf_date"); }).then(function (have) {
+              var want = {}, got = {}, label = {}, slot = {}, dupSlots = 0;
+              var seenW = {}; rowsT.filter(function (x) { return x.event_id === +eid; }).forEach(function (x) { var k = dk(x.division), wk = x.team_id + "|" + k; label[k] = x.division || "No division"; if (seenW[wk]) return; seenW[wk] = 1; want[k] = (want[k] || 0) + 1; });
+              var inFile = {}; rowsT.forEach(function (x) { if (x.event_id === +eid) inFile[x.team_id] = 1; });
+              var seenT = {};
+              have.forEach(function (x) {
+                var sk = x.perf_date + "|" + x.hall + "|" + x.run_order; if (x.hall && x.run_order) { if (slot[sk]) dupSlots++; slot[sk] = 1; }
+                if (!d.full_order && !inFile[x.team_id]) return;
+                var k = dk(x.division); if (!label[k]) label[k] = x.division || "No division";
+                var tk = x.team_id + "|" + k; if (seenT[tk]) return; seenT[tk] = 1; got[k] = (got[k] || 0) + 1;
+              });
+              var keys = Object.keys(label), bad = keys.filter(function (k) { return (want[k] || 0) !== (got[k] || 0); });
+              n.checkMsg = (n.checkMsg || "") + (bad.length || dupSlots
+                ? " ⚠️ Check: " + bad.length + " of " + keys.length + " divisions don't match the file" + (bad.length ? " (" + bad.slice(0, 4).map(function (k) { return label[k] + ": file " + (want[k] || 0) + ", app " + (got[k] || 0); }).join("; ") + (bad.length > 4 ? "; …" : "") + ")" : "") + (dupSlots ? ", " + dupSlots + " performance slots have two teams" : "") + ". Send Claude a screenshot."
+                : " ✓ Check: all " + keys.length + " divisions match the file.");
+            });
+          });
+        }, Promise.resolve()).catch(function () { n.checkMsg = " (The automatic check couldn't run.)"; });
       });
     }).then(function () {
       if (!(d.bids || []).length) return null;
@@ -1488,7 +1512,7 @@ body.tabbed #foot { display: none; }
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
     f.text().then(function (txt) { var d; try { d = JSON.parse(txt); } catch (e) { throw { message: "That file isn't a data file. Choose the .json file I sent you (it ends in .json)." }; } return importData(d, isay); }).then(function (n) {
-      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.removed ? " Removed " + n.removed + " teams not on the performance order." : "") + (n.sized ? " Added the size to " + n.sized + " teams." : "") + (n.divNote || "") + (n.keepNote || "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
+      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.removed ? " Removed " + n.removed + " teams not on the performance order." : "") + (n.sized ? " Added the size to " + n.sized + " teams." : "") + (n.divNote || "") + (n.checkMsg || "") + (n.keepNote || "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
       var nt = n.notify, cnt = nt.times.length + nt.results.length + nt.bids.length;
       if (cnt) {
