@@ -1171,13 +1171,15 @@ body.tabbed #foot { display: none; }
       var resReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
         return fetchAll(function () { return db.from("results").select("team_id, event_id, place, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", SEASON).order("id"); }).then(function (r) { return { data: r }; });
       }) : Promise.resolve([]);
-      var ptReq = ids.length ? db.from("perf_times").select("team_id, event_id, perf_date, compete, run_order").in("event_id", evIds).in("team_id", ids.concat([id])).then(function (r) { return r.data || []; }).catch(function () { return []; }) : Promise.resolve([]);
+      var ptReq = ids.length ? db.from("perf_times").select("*").in("event_id", evIds).in("team_id", ids.concat([id])).then(function (r) { return r.data || []; }).catch(function () { return []; }) : Promise.resolve([]);
       var prevReq = ids.length ? inChunks(ids.concat([id]), 100, function (part) {
         return fetchAll(function () { return db.from("results").select("team_id, score, events!inner(season)").in("team_id", part).eq("status", "approved").eq("events.season", PREV).order("id"); }).then(function (r) { return { data: r }; });
       }).catch(function () { return []; }) : Promise.resolve([]);
       return Promise.all([resReq, loadBids(), Promise.resolve(lastRowsPre), ptReq, prevReq]).then(function (r2) {
         var prevAvg = {}; (r2[4] || []).forEach(function (r) { if (!std(r.score)) return; var a = prevAvg[r.team_id] || (prevAvg[r.team_id] = { n: 0, sum: 0 }); a.n++; a.sum += Number(r.score); });
         var mins = function (t) { var m = /(\d+):(\d+)\s*(AM|PM)/i.exec(t || ""); if (!m) return 9999; var h = +m[1] % 12 + (/pm/i.test(m[3]) ? 12 : 0); return h * 60 + +m[2]; };
+        var dk = function (x) { return String(x || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }, ptDiv = {};
+        (r2[3] || []).forEach(function (p) { if (p.division) ptDiv[p.event_id + "|" + p.team_id] = dk(p.division); });
         var ptSort = {}; (r2[3] || []).forEach(function (p) { var k = p.event_id + "|" + p.team_id, v = String(p.perf_date) + String(10000 + mins(p.compete)); if (!ptSort[k] || v < ptSort[k]) ptSort[k] = v; });
         var lastRows = r2[2] || [], ptOf = {};
         (r2[3] || []).slice().sort(byDateOrder).forEach(function (p) { var k = p.event_id + "|" + p.team_id; (ptOf[k] = ptOf[k] || []).push(DAYS[new Date(p.perf_date + "T12:00").getDay()] + " " + p.compete); });
@@ -1190,7 +1192,13 @@ body.tabbed #foot { display: none; }
           if (std(r.score)) { st.n++; st.sum += Number(r.score); st.best = Math.max(st.best, Number(r.score)); }
         });
         boxes.forEach(function (box) {
-          var list = (byEv[+box.dataset.mu] || []).map(function (x) {
+          var myDivHere = ptDiv[box.dataset.mu + "|" + id];
+          var list = (byEv[+box.dataset.mu] || []).filter(function (x) {
+            /* at a comp with a performance order, only teams in the exact same division there */
+            if (!myDivHere) return true;
+            var theirs = ptDiv[box.dataset.mu + "|" + x.t.id];
+            return theirs ? theirs === myDivHere : !ptSort[box.dataset.mu + "|" + x.t.id];
+          }).map(function (x) {
             var st = stats[x.t.id] || { n: 0, sum: 0, best: 0, rows: [] }, w = 0, l = 0;
             st.rows.forEach(function (r) { var m = mineByEv[r.event_id]; if (m && m.place && r.place) { if (m.place < r.place) w++; else if (m.place > r.place) l++; } });
             return { x: x, avg: st.n ? st.sum / st.n : null, n: st.n, best: st.best, w: w, l: l };
@@ -1373,7 +1381,7 @@ body.tabbed #foot { display: none; }
       if (!(d.times || []).length) return null;
       var seenT = {}, rowsT = d.times.map(function (x) {
         return { event_id: events[low(x.event)], team_id: teams[key(x.gym, x.team)], perf_date: x.date, hall: x.hall || null, panel: x.panel || null, run_order: x.order || null,
-          checkin: x.checkin || null, mat: x.mat || null, strip: x.strip || null, floor: x.floor || null, ondeck: x.ondeck || null, compete: x.compete || null, note: d.times_note || null };
+          checkin: x.checkin || null, mat: x.mat || null, strip: x.strip || null, floor: x.floor || null, ondeck: x.ondeck || null, compete: x.compete || null, note: d.times_note || null, division: x.division || null };
       }).filter(function (x) { var k = x.event_id + "|" + x.team_id + "|" + x.perf_date; if (!x.team_id || !x.event_id || seenT[k]) return false; seenT[k] = 1; return true; });
       /* replace times only for the teams in this file, so a gym's or parent's schedule never wipes other gyms' times */
       var evT = {}; rowsT.forEach(function (x) { (evT[x.event_id] = evT[x.event_id] || {})[x.team_id] = 1; });
@@ -1388,7 +1396,12 @@ body.tabbed #foot { display: none; }
         if (r && r.error) throw { message: "Performance times aren't set up yet. Run setup_13.sql in Supabase first." };
         n.times = rowsT.length;
         var seenN = {}; n.notify.times = rowsT.filter(function (x) { var k = x.event_id + "|" + x.team_id; if (seenN[k]) return false; seenN[k] = 1; return true; }).map(function (x) { return { event_id: x.event_id, team_id: x.team_id }; });
-        return inChunks(rowsT, 500, function (part) { return db.from("perf_times").insert(part); });
+        return inChunks(rowsT, 500, function (part) { return db.from("perf_times").insert(part); })
+          .catch(function (e) {
+            if (!/division/i.test((e && e.message) || "")) throw e;
+            n.divNote = " Run setup_18 in Supabase so each team's division at this comp is saved, then load this file again.";
+            return inChunks(rowsT.map(function (x) { var y = Object.assign({}, x); delete y.division; return y; }), 500, function (part) { return db.from("perf_times").insert(part); });
+          });
       }).then(function () {
         /* a FULL performance order: keep only the teams on it for that comp */
         if (!d.full_order) return null;
@@ -1453,7 +1466,7 @@ body.tabbed #foot { display: none; }
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
     f.text().then(function (txt) { var d; try { d = JSON.parse(txt); } catch (e) { throw { message: "That file isn't a data file. Choose the .json file I sent you (it ends in .json)." }; } return importData(d, isay); }).then(function (n) {
-      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.removed ? " Removed " + n.removed + " teams not on the performance order." : "") + (n.sized ? " Added the size to " + n.sized + " teams." : "") + (n.keepNote || "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
+      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.removed ? " Removed " + n.removed + " teams not on the performance order." : "") + (n.sized ? " Added the size to " + n.sized + " teams." : "") + (n.divNote || "") + (n.keepNote || "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
       var nt = n.notify, cnt = nt.times.length + nt.results.length + nt.bids.length;
       if (cnt) {
