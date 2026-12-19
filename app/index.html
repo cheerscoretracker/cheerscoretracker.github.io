@@ -1149,11 +1149,12 @@ body.tabbed #foot { display: none; }
     if (!boxes.length || !division) return;
     var evIds = boxes.map(function (b) { return +b.dataset.mu; });
     inChunks(evIds, 50, function (part) {
-      return fetchAll(function () { return db.from("team_events").select("event_id, tentative, teams(id, name, division, gyms(name))").in("event_id", part).order("event_id"); }).then(function (rows) { return { data: rows }; });
+      return fetchAll(function () { return db.from("team_events").select("event_id, tentative, teams(id, name, division, gyms(name))").in("event_id", part).order("event_id").order("team_id"); }).then(function (rows) { return { data: rows }; });
     }).then(function (rows) {
-      var byEv = {}, tids = {};
+      var byEv = {}, tids = {}, seenGo = {};
       rows.forEach(function (r) {
         var t = r.teams; if (!t || t.id === id) return;
+        var gk = r.event_id + "|" + t.id; if (seenGo[gk]) return; seenGo[gk] = 1;
         var dm = divMatch(t.division, division); if (!dm) return;
         (byEv[r.event_id] = byEv[r.event_id] || []).push({ t: t, tentative: r.tentative, noSize: dm === "nosize" }); tids[t.id] = 1;
       });
@@ -1505,7 +1506,7 @@ body.tabbed #foot { display: none; }
   function closeForms() { ["scoreForm", "compForm", "cmpBox", "fileForm"].forEach(function (f) { $(f).hidden = true; }); $("tvActions").hidden = false; }
   function loadEvents() {
     if (evCache) return Promise.resolve(evCache);
-    return fetchAll(function () { return db.from("events").select("id, name, city, start_date, end_date, status").eq("season", SEASON).order("start_date"); })
+    return fetchAll(function () { return db.from("events").select("id, name, city, start_date, end_date, status").eq("season", SEASON).order("start_date").order("id"); })
       .then(function (rows) { evCache = rows; return rows; });
   }
   function fillSelect(sel, rows, past) {
