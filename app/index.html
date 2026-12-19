@@ -188,6 +188,8 @@ body.tabbed #foot { display: none; }
 .sc td:last-child { text-align: right; font-weight: 700; white-space: nowrap; }
 .sc .scOpen { margin-top: 8px; }
 .ptLocked { padding: 12px 14px; }
+.ptWait { border-style: dashed; background: transparent; }
+.ptWait .ptMain { font-weight: 600; color: var(--muted, #6b6880); }
 .ptBlank { display: inline-block; min-width: 64px; padding: 0 8px; border-radius: 6px; background: #eceaf2; color: #9a96ad; font-weight: 700; letter-spacing: 1px; text-align: center; }
 .ntRow { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 15px; min-height: 44px; border-top: 1px solid var(--line, #e6e3ee); }
 .ntRow input { width: 20px; height: 20px; accent-color: var(--accent); }
@@ -859,7 +861,9 @@ body.tabbed #foot { display: none; }
       var rows = (r.data || []).sort(byDateOrder);
       boxes.forEach(function (b) {
         var ev = rows.filter(function (p) { return p.event_id === +b.dataset.pt; });
-        b.innerHTML = ev.length ? '<p class="small" style="margin:8px 0 0"><b>Your performance times</b></p>' + ev.map(ptBox).join("") + ptNote(ev) : "";
+        b.innerHTML = ev.length ? '<p class="small" style="margin:8px 0 0"><b>Your performance times</b></p>' + ev.map(ptBox).join("") + ptNote(ev)
+          : r.error ? "" : '<div class="pt ptWait"><div class="ptMain">Performance order not posted yet</div><div class="ptSub">' +
+            (member ? "Your times show up here as soon as it's posted." : 'Members see their times here as soon as it\'s posted. <button class="link inline" type="button" data-upgrade>Become a member ›</button>') + '</div></div>';
       });
     });
   }
@@ -1430,7 +1434,23 @@ body.tabbed #foot { display: none; }
         progress("Removing teams that aren't on the performance order…");
         return Object.keys(evT).reduce(function (p, eid) {
           return p.then(function () {
-            return db.rpc("keep_only_timed", { ev: +eid }).then(function (r) {
+            /* safety: only remove once every day of the comp has its order loaded (or the file says it covers the whole comp),
+               so loading one day never deletes teams that compete on another day */
+            return Promise.all([
+              db.from("events").select("name, start_date, end_date").eq("id", +eid).single(),
+              fetchAll(function () { return db.from("perf_times").select("perf_date").eq("event_id", +eid).order("perf_date").order("team_id"); })
+            ]).then(function (got) {
+              var ev = got[0].data || {}, have = {}; got[1].forEach(function (x) { if (x.perf_date) have[x.perf_date] = 1; });
+              var days = [], a = ev.start_date, b = ev.end_date || ev.start_date;
+              if (a && b) for (var t = new Date(a + "T12:00"); t <= new Date(b + "T12:00"); t.setDate(t.getDate() + 1)) days.push(t.getFullYear() + "-" + ("0" + (t.getMonth() + 1)).slice(-2) + "-" + ("0" + t.getDate()).slice(-2));
+              var missing = days.filter(function (x) { return !have[x]; });
+              if (!d.all_days && missing.length) {
+                n.keepNote = (n.keepNote || "") + " " + (ev.name || "This comp") + ": no teams were removed yet, because only " + Object.keys(have).length + " of " + days.length + " days have an order loaded. Load the other day" + (missing.length > 1 ? "s" : "") + " and the extra teams come off then.";
+                return null;
+              }
+              return db.rpc("keep_only_timed", { ev: +eid });
+            }).then(function (r) {
+              if (!r) return;
               if (r.error) { n.keepNote = " Teams not on the order weren't removed (" + (/function/i.test(r.error.message || "") ? "run setup_17 in Supabase" : r.error.message) + ")."; return; }
               n.removed = (n.removed || 0) + ((r.data && r.data.removed) || 0);
             });
