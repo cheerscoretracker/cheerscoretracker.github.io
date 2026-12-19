@@ -1377,6 +1377,18 @@ body.tabbed #foot { display: none; }
         n.times = rowsT.length;
         var seenN = {}; n.notify.times = rowsT.filter(function (x) { var k = x.event_id + "|" + x.team_id; if (seenN[k]) return false; seenN[k] = 1; return true; }).map(function (x) { return { event_id: x.event_id, team_id: x.team_id }; });
         return inChunks(rowsT, 500, function (part) { return db.from("perf_times").insert(part); });
+      }).then(function () {
+        /* a FULL performance order: keep only the teams on it for that comp */
+        if (!d.full_order) return null;
+        progress("Removing teams that aren't on the performance order…");
+        return Object.keys(evT).reduce(function (p, eid) {
+          return p.then(function () {
+            return db.rpc("keep_only_timed", { ev: +eid }).then(function (r) {
+              if (r.error) { n.keepNote = " Teams not on the order weren't removed (" + (/function/i.test(r.error.message || "") ? "run setup_17 in Supabase" : r.error.message) + ")."; return; }
+              n.removed = (n.removed || 0) + ((r.data && r.data.removed) || 0);
+            });
+          });
+        }, Promise.resolve());
       });
     }).then(function () {
       if (!(d.bids || []).length) return null;
@@ -1429,7 +1441,7 @@ body.tabbed #foot { display: none; }
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
     f.text().then(function (txt) { var d; try { d = JSON.parse(txt); } catch (e) { throw { message: "That file isn't a data file. Choose the .json file I sent you (it ends in .json)." }; } return importData(d, isay); }).then(function (n) {
-      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
+      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.removed ? " Removed " + n.removed + " teams not on the performance order." : "") + (n.keepNote || "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
       var nt = n.notify, cnt = nt.times.length + nt.results.length + nt.bids.length;
       if (cnt) {
