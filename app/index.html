@@ -2154,17 +2154,19 @@ body.tabbed #foot { display: none; }
         if (r2.error) { $("usPaid").innerHTML = '<p class="hint">Run setup_16_admin_people.sql in Supabase to see who signed up.</p>'; return; }
         var all = (r2.data || []).filter(function (x) { return !x.is_admin; });
         var paidList = all.filter(function (x) { return x.access_until >= now && /^paid/i.test(x.access_note || ""); });
-        var freeList = all.filter(function (x) { return paidList.indexOf(x) < 0; });
+        var giftList = all.filter(function (x) { return paidList.indexOf(x) < 0 && x.access_until >= now; });
+        var freeList = all.filter(function (x) { return paidList.indexOf(x) < 0 && giftList.indexOf(x) < 0; });
         var day = function (t) { var d = new Date(t); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
         var drop = function (title, list, kind) {
           if (!list.length) return '<details class="usdrop"><summary>' + title + ' (0)</summary><p class="hint">No one yet.</p></details>';
           return '<details class="usdrop"><summary>' + title + " (" + list.length + ')</summary><ol class="list">' + list.map(function (x) {
             var extra = kind === "paid" ? esc(x.access_note || "Paid") + " · through " + esc(x.access_until)
-              : (x.access_until >= now ? '<span class="tag">free access</span> ' + (x.access_until >= FOREVER ? "every season" : "through " + esc(x.access_until)) : "Free account");
+              : kind === "gift" ? (x.access_until >= FOREVER ? "Every season" : "Through " + esc(x.access_until)) + (x.access_note ? " · " + esc(x.access_note) : "")
+              : "Free account";
             return '<li><span><b>' + esc(x.email || "?") + '</b><small>Signed up ' + day(x.signed_up) + " · " + extra + "</small></span></li>";
           }).join("") + "</ol></details>";
         };
-        $("usPaid").innerHTML = drop("Paying members", paidList, "paid") + drop("Free", freeList, "free");
+        $("usPaid").innerHTML = drop("Paying members", paidList, "paid") + drop("Free access", giftList, "gift") + drop("Free accounts", freeList, "free");
       });
       var teams = {};
       follows.forEach(function (f) {
