@@ -1148,12 +1148,30 @@ body.tabbed #foot { display: none; }
     if (!member) { if (boxes[0]) boxes[0].innerHTML = lockBox("Who you'll face"); return; }
     if (!boxes.length || !division) return;
     var evIds = boxes.map(function (b) { return +b.dataset.mu; });
-    inChunks(evIds, 50, function (part) {
+    /* comps with a performance order: the field is every team in our exact division there */
+    var myPt = db.from("perf_times").select("*").eq("team_id", id).in("event_id", evIds).then(function (r) {
+      var mine2 = {}; (r.data || []).forEach(function (p) { if (p.division) mine2[p.event_id] = p.division; });
+      var evs = Object.keys(mine2);
+      return Promise.all(evs.map(function (ev) {
+        return fetchAll(function () { return db.from("perf_times").select("team_id, event_id, teams(id, name, division, gyms(name))").eq("event_id", +ev).eq("division", mine2[ev]).order("team_id").order("perf_date"); });
+      })).then(function (lists) { var out = {}; evs.forEach(function (ev, i) { out[ev] = lists[i]; }); return out; });
+    }).catch(function () { return {}; });
+    Promise.all([inChunks(evIds, 50, function (part) {
       return fetchAll(function () { return db.from("team_events").select("event_id, tentative, teams(id, name, division, gyms(name))").in("event_id", part).order("event_id").order("team_id"); }).then(function (rows) { return { data: rows }; });
-    }).then(function (rows) {
-      var byEv = {}, tids = {}, seenGo = {};
+    }), myPt]).then(function (both) {
+      var rows = both[0], ordered = both[1] || {};
+      var byEv = {}, tids = {}, seenGo = {}, tent = {};
+      rows.forEach(function (r) { if (r.teams) tent[r.event_id + "|" + r.teams.id] = r.tentative; });
+      Object.keys(ordered).forEach(function (ev) {
+        byEv[ev] = [];
+        ordered[ev].forEach(function (p) {
+          var t = p.teams; if (!t || t.id === id) return;
+          var gk = ev + "|" + t.id; if (seenGo[gk]) return; seenGo[gk] = 1;
+          byEv[ev].push({ t: t, tentative: !!tent[gk], noSize: false }); tids[t.id] = 1;
+        });
+      });
       rows.forEach(function (r) {
-        var t = r.teams; if (!t || t.id === id) return;
+        var t = r.teams; if (!t || t.id === id || ordered[r.event_id]) return;
         var gk = r.event_id + "|" + t.id; if (seenGo[gk]) return; seenGo[gk] = 1;
         var dm = divMatch(t.division, division); if (!dm) return;
         (byEv[r.event_id] = byEv[r.event_id] || []).push({ t: t, tentative: r.tentative, noSize: dm === "nosize" }); tids[t.id] = 1;
