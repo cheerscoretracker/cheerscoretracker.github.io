@@ -1170,7 +1170,10 @@ body.tabbed #foot { display: none; }
       progress("Adding " + add.length + " scores…");
       return inChunks(add, 500, function (part) { return db.from("results").insert(part); });
     }).then(function () {
-      var seen = {}, add = (d.schedule || []).map(function (x) { return { team_id: teams[key(x.gym, x.team)], event_id: events[low(x.event)], tentative: !!x.tentative }; })
+      /* a team on a comp's performance order is going: add that comp to its schedule, confirmed */
+      var seen = {}, add = (d.times || []).map(function (x) { return { team_id: teams[key(x.gym, x.team)], event_id: events[low(x.event)], tentative: false }; })
+        .concat((d.schedule || []).map(function (x) { return { team_id: teams[key(x.gym, x.team)], event_id: events[low(x.event)], tentative: !!x.tentative }; }))
+        .filter(function (x) { return x.team_id && x.event_id; })
         .filter(function (x) { var k = x.team_id + "|" + x.event_id; if (seen[k]) return false; seen[k] = 1; return true; });
       n.schedule = add.length;
       return inChunks(add, 500, function (part) { return db.from("team_events").upsert(part, { onConflict: "team_id,event_id" }); });
