@@ -1273,7 +1273,7 @@ body.tabbed #foot { display: none; }
   }
   function importData(d, progress) {
     var SEAS = d.season || SEASON;
-    var gyms = {}, teams = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0, bids: 0, notify: { times: [], results: [], bids: [] } };
+    var gyms = {}, teams = {}, teamDiv = {}, events = {}, gymName = {}, n = { gyms: 0, teams: 0, events: 0, results: 0, schedule: 0, bids: 0, notify: { times: [], results: [], bids: [] } };
     var low = function (x) { return String(x).trim().toLowerCase(); };
     var key = function (g, t) { return low(g) + "|" + low(t); };
     var wantGyms = {}, wantTeams = {};
@@ -1315,16 +1315,28 @@ body.tabbed #foot { display: none; }
     }).then(function (rows) {
       rows.forEach(function (g) { gyms[low(g.name)] = g.id; gymName[g.id] = low(g.name); n.gyms++; });
       progress("Checking teams…");
-      return fetchAll(function () { return db.from("teams").select("id, gym_id, name, season").in("season", SEAS === SEASON ? [SEASON] : [SEAS, SEASON]).order("id"); });
+      return fetchAll(function () { return db.from("teams").select("id, gym_id, name, season, division").in("season", SEAS === SEASON ? [SEASON] : [SEAS, SEASON]).order("id"); });
     }).then(function (rows) {
       // a team that also exists this season keeps one row, so its history stays together
       rows.filter(function (t) { return t.season !== SEASON; }).concat(rows.filter(function (t) { return t.season === SEASON; }))
-        .forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; });
+        .forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; teamDiv[t.id] = t.division || ""; });
       var add = Object.keys(wantTeams).filter(function (k) { return !teams[k]; }).map(function (k) { var w = wantTeams[k]; return { gym_id: gyms[low(w.gym)], name: w.team, division: w.division, season: SEAS }; });
       progress("Adding " + add.length + " teams…");
       return inChunks(add, 500, function (part) { return db.from("teams").insert(part).select("id, gym_id, name"); });
     }).then(function (rows) {
       rows.forEach(function (t) { teams[gymName[t.gym_id] + "|" + low(t.name)] = t.id; n.teams++; });
+      /* a performance order lists each team's real size: fill it in where the app only has "L5 Senior" */
+      var SZ = /\s*-?\s*(xxsmall|xsmall|small|medium|xlarge|large)\s*$/i, fix = {};
+      (d.times || []).concat(d.schedule || []).forEach(function (x) {
+        var id = teams[key(x.gym, x.team)], nd = String(x.division || "").trim(), od = teamDiv[id];
+        if (!id || od === undefined || !SZ.test(nd)) return;
+        if (od && (SZ.test(od) || low(od).replace(/\s+/g, " ") !== low(nd.replace(SZ, "")).replace(/\s+/g, " "))) return;
+        (fix[nd] = fix[nd] || []).push(id); teamDiv[id] = nd;
+      });
+      var divs = Object.keys(fix);
+      if (divs.length) progress("Adding sizes to " + divs.reduce(function (a, k) { return a + fix[k].length; }, 0) + " teams…");
+      return divs.reduce(function (p, dv) { return p.then(function () { n.sized = (n.sized || 0) + fix[dv].length; return inChunks(fix[dv], 200, function (part) { return db.from("teams").update({ division: dv }).in("id", part); }); }); }, Promise.resolve());
+    }).then(function () {
       return fetchAll(function () { return db.from("events").select("id, name").eq("season", SEAS).order("id"); });
     }).then(function (rows) {
       rows.forEach(function (e) { events[low(e.name)] = e.id; });
@@ -1441,7 +1453,7 @@ body.tabbed #foot { display: none; }
     var f = $("impFile").files[0]; if (!f) { isay("Choose a file first.", "err"); return; }
     var btn = this; btn.disabled = true; isay("Loading…");
     f.text().then(function (txt) { var d; try { d = JSON.parse(txt); } catch (e) { throw { message: "That file isn't a data file. Choose the .json file I sent you (it ends in .json)." }; } return importData(d, isay); }).then(function (n) {
-      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.removed ? " Removed " + n.removed + " teams not on the performance order." : "") + (n.keepNote || "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
+      isay("Done. Added " + n.gyms + " gyms, " + n.teams + " teams, " + n.events + " comps and " + n.results + " scores. Schedule lines: " + n.schedule + "." + (n.bids ? " Bids: " + n.bids + "." : "") + (n.times ? " Performance times: " + n.times + "." : "") + (n.removed ? " Removed " + n.removed + " teams not on the performance order." : "") + (n.sized ? " Added the size to " + n.sized + " teams." : "") + (n.keepNote || "") + (n.unmatched ? " " + n.unmatched + " bids skipped (team name not clear)." : ""));
       $("impFile").value = "";
       var nt = n.notify, cnt = nt.times.length + nt.results.length + nt.bids.length;
       if (cnt) {
