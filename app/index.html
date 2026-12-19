@@ -647,7 +647,8 @@ body.tabbed #foot { display: none; }
       $("memberTag").textContent = admin ? "Admin (everything unlocked)" : member ? "Member" + (pr.access_until && pr.access_until < "2099" ? " through " + pr.access_until : "") : "Free";
       $("acUpgrade").hidden = admin || member; $("tabAdmin").hidden = !admin;
       if (admin && savedTab() === "admin") setTab("admin", true); else if (curTab === "account") drawAccount();
-      if (curTab === "scores") loadScores();
+      if (curTab === "scores") loadScores(); else if (curTab === "times") loadTimesHome();
+      if (curTeam && !$("teamView").hidden) loadTimesTeam(curTeam);
       maxTeams = (pr && pr.max_teams) || 3;
       $("manageWrap").hidden = !(PORTAL && pr.stripe_subscription_id);
       if (PORTAL) $("manageLink").href = PORTAL + "?prefilled_email=" + encodeURIComponent(session.user.email || "");
@@ -676,6 +677,7 @@ body.tabbed #foot { display: none; }
   function ptNote(rows) { var n = (rows[0] && rows[0].note) || "Tentative performance order"; return '<p class="ptNote">' + esc(n) + '. Times can change, so check the official app at the comp.</p>'; }
   function byDateOrder(a, b) { return String(a.perf_date).localeCompare(String(b.perf_date)) || String(a.compete).localeCompare(String(b.compete)); }
   function loadTimesHome() {
+    if (!member) { $("timesList").innerHTML = lockBox("Performance times"); return; }
     var ids = mine.map(function (x) { return x.team_id; });
     var empty = function (t) { $("timesList").innerHTML = '<p class="hint" style="margin:6px 0 0">' + t + '</p>'; };
     if (!ids.length) { empty("Follow a team on My Teams and its performance times show up here."); return; }
@@ -732,6 +734,7 @@ body.tabbed #foot { display: none; }
   function loadTimesTeam(id) {
     var boxes = [].slice.call($("tvBody").querySelectorAll("[data-pt]"));
     if (!boxes.length) return;
+    if (!member) { boxes.forEach(function (b) { b.innerHTML = '<p class="small" style="margin:6px 0 0">Performance times · <button class="link inline" type="button" data-upgrade>members only</button></p>'; }); return; }
     db.from("perf_times").select("*").eq("team_id", id).in("event_id", boxes.map(function (b) { return +b.dataset.pt; })).then(function (r) {
       var rows = (r.data || []).sort(byDateOrder);
       boxes.forEach(function (b) {
@@ -931,7 +934,7 @@ body.tabbed #foot { display: none; }
   }
   $("tvDiv").addEventListener("click", function (e) { if (e.target.id === "divMore" && divLast) { divAll = !divAll; drawDiv.apply(null, divLast); } });
   function lockBox(what) {
-    return '<div class="lock"><b>' + what + '</b><p>Members see every team in your division, who you\'ll face at each comp, full results, bids, Compare and last season. $3.99/month or $19.99/season.</p><button class="go" type="button" data-upgrade>Become a member</button></div>';
+    return '<div class="lock"><b>' + what + '</b><p>Members see performance times, every team in your division, who you\'ll face at each comp, full results, bids, Compare and last season. $3.99/month or $19.99/season.</p><button class="go" type="button" data-upgrade>Become a member</button></div>';
   }
   document.addEventListener("click", function (e) {
     if (!e.target.closest("[data-upgrade]")) return;
