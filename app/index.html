@@ -1192,10 +1192,17 @@ body.tabbed #foot { display: none; }
         return { event_id: events[low(x.event)], team_id: teams[key(x.gym, x.team)], perf_date: x.date, hall: x.hall || null, panel: x.panel || null, run_order: x.order || null,
           checkin: x.checkin || null, mat: x.mat || null, strip: x.strip || null, floor: x.floor || null, ondeck: x.ondeck || null, compete: x.compete || null, note: d.times_note || null };
       }).filter(function (x) { var k = x.event_id + "|" + x.team_id + "|" + x.perf_date; if (!x.team_id || !x.event_id || seenT[k]) return false; seenT[k] = 1; return true; });
-      var evT = {}; rowsT.forEach(function (x) { evT[x.event_id] = 1; });
+      /* replace times only for the teams in this file, so a gym's or parent's schedule never wipes other gyms' times */
+      var evT = {}; rowsT.forEach(function (x) { (evT[x.event_id] = evT[x.event_id] || {})[x.team_id] = 1; });
       progress("Adding " + rowsT.length + " performance times…");
-      return db.from("perf_times").delete().in("event_id", Object.keys(evT).map(Number)).then(function (r) {
-        if (r.error) throw { message: "Performance times aren't set up yet. Run setup_13.sql in Supabase first." };
+      return Object.keys(evT).reduce(function (p, eid) {
+        return p.then(function (prev) {
+          if (prev && prev.error) return prev;
+          return inChunks(Object.keys(evT[eid]).map(Number), 200, function (part) { return db.from("perf_times").delete().eq("event_id", +eid).in("team_id", part); })
+            .then(function () { return null; }, function (e) { return { error: e }; });
+        });
+      }, Promise.resolve(null)).then(function (r) {
+        if (r && r.error) throw { message: "Performance times aren't set up yet. Run setup_13.sql in Supabase first." };
         n.times = rowsT.length;
         return inChunks(rowsT, 500, function (part) { return db.from("perf_times").insert(part); });
       });
